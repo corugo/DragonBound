@@ -25599,6 +25599,7 @@
         MOBILE.TRICO,
         MOBILE.MAGE,
         MOBILE.TURTLE,
+        MOBILE.GRUB,
         MOBILE.BOOMER,
         MOBILE.RAON,
         MOBILE.FROG,
@@ -26788,6 +26789,10 @@
       BULLET[BULLETS.NAKSS] = {
         file: "nakss",
         sound: AUDIO_NAK_FIRE1,
+        // rastro do SS (copias apagando atras da bala)
+        afterimage: 6,
+        afterimageGap: 35,
+        afterimageAlpha: 0.55,
         graphics: [
           [29, 25, 23, 13],
           [30, 27, 24, 14],
@@ -28586,7 +28591,9 @@
         ],
       };
       EXPLODES[EXPLODE.GRUBSS] = {
-        file: "grubSS",
+        // grubSSb: mesma arte com as laterais em degrade (os quadros vem
+        // cortados em 128 px no original e o SS empilha 10 estouros)
+        file: "grubSSb",
         sound: AUDIO_GRUB_BLAST,
         graphics: [
           [107, 53, 54, 20],
@@ -36856,65 +36863,7 @@
       }
     };
     DangerBound.prototype.UpdateTurnList = function () {
-      var a = [],
-        b,
-        c;
-      0 > this.my_player_index
-        ? (c = b = 0)
-        : ((b = this.players[this.my_player_index].delay),
-          (c = this.players[this.my_player_index].delay_before));
-      for (var d = 0; d < this.players.length; d++) {
-        var e = this.players[d];
-        e.is_alive &&
-          a.push({
-            rank: e.rank,
-            name: e.name,
-            user_id: e.user_id,
-            team: e.team,
-            delay: e.delay,
-            lastturn: e.lastturn,
-            country: e.country,
-            n: e.player_number_in_game,
-          });
-      }
-      a.sort(function (a, b) {
-        return a.delay == b.delay ? a.lastturn - b.lastturn : a.delay - b.delay;
-      });
-      for (d = 0; d < a.length; d++) {
-        var e = a[d].delay - b,
-          e = 0 < e ? "+" + e : e,
-          f =
-            OPTIONS.countries && a[d].country
-              ? '<div class="country blackShadow">' + a[d].country + "</div>"
-              : "";
-        $("#turn_line" + d + " .turn_line_name").html(
-          a[d].name +
-            (this.show_player_numbers ? " (" + (a[d].n + 1) + ")" : "")
-        );
-        $("#turn_line" + d + " .turn_line_rank")
-          .removeClass()
-          .addClass("turn_line_rank rank rank" + a[d].rank)
-          .html(f);
-        "A" == a[d].team
-          ? ($("#turn_line" + d + " .turn_line_number")
-              .removeClass("turn_line_number_b")
-              .addClass("turn_line_number_a turn_line_number" + d),
-            $("#turn_line" + d + " .turn_line_name")
-              .removeClass("turn_line_name_b")
-              .addClass("turn_line_name_a turn_line_number" + d))
-          : ($("#turn_line" + d + " .turn_line_number")
-              .removeClass("turn_line_number_a")
-              .addClass("turn_line_number_b turn_line_number" + d),
-            $("#turn_line" + d + " .turn_line_name")
-              .removeClass("turn_line_name_a")
-              .addClass("turn_line_name_b turn_line_number" + d));
-        a[d].user_id == this.my_user_id
-          ? ($("#turn_line" + d).addClass("turn_line_me"), (e = b - c))
-          : $("#turn_line" + d).removeClass("turn_line_me");
-        $("#turn_line" + d + " .turn_line_delay").html(e);
-        $("#turn_line" + d).show();
-      }
-      for (; 8 > d; d++) $("#turn_line" + d).hide();
+      return UpdateTurnListGB.call(this);
     };
     DangerBound.prototype.UpdatePlayer = function (a) {
       var b = this,
@@ -38236,6 +38185,96 @@
         .removeClass("active");
       $("#TouchBarMsg").hide();
     };
+
+    // Delay ao vivo do GunBound (gme 0x4642c0 / lista 0x44a8b0). Por mobile:
+    // [base f28, taxa por segundo f29, S1, S2, SS] do characterdata (= gametypes
+    // do servidor). Na vez de alguem: vivo = base + segundos inteiros * taxa +
+    // delay do tiro selecionado; a linha dele mostra esse valor e as outras a
+    // diferenca para (delay dele + vivo), atualizando enquanto o tempo corre.
+    var GB_DELAY_TURNO = {"0":[525,10,250,470,800],"1":[490,10,250,400,800],"2":[510,10,250,400,800],"3":[480,10,250,300,750],"4":[520,10,250,400,800],"5":[490,10,250,330,800],"6":[480,10,250,400,800],"8":[550,10,250,400,840],"9":[615,10,150,360,700],"10":[550,10,250,400,800],"11":[510,10,250,400,800],"12":[490,10,250,400,800],"13":[490,10,250,400,800],"14":[490,12,250,400,800],"15":[480,10,250,400,800],"16":[450,10,250,350,800],"17":[490,10,250,400,800],"18":[550,10,250,400,840],"19":[500,10,250,440,800],"21":[500,10,270,270,750],"22":[520,10,230,410,800]};
+    function DelayAoVivoGB(g) {
+      if (!g || -1 == g.turn || !g.start_turn_time || g.isGameOver) return null;
+      var p = g.GetPlayerByPlayerNumber(g.turn);
+      if (!p || !p.is_alive) return null;
+      var m = void 0 !== p.mobile_id ? p.mobile_id : p.mobile,
+        d = GB_DELAY_TURNO[m];
+      if (!d) return null;
+      var ms = between(0, get_time() - g.start_turn_time, 1e3 * (g.turn_time || 20)),
+        // tiro: o meu eu sei; o dos outros nao chega pela rede -> S1
+        tiro = p.is_me && void 0 !== g.selectedShot ? g.selectedShot : SHOT1;
+      return { p: p, vivo: d[0] + floor(ms / 1e3) * d[1] + d[2 + tiro] };
+    }
+    function UpdateTurnListGB() {
+      var a = [], b, c,
+        vivo = DelayAoVivoGB(this);
+      0 > this.my_player_index
+        ? (c = b = 0)
+        : ((b = this.players[this.my_player_index].delay),
+          (c = this.players[this.my_player_index].delay_before));
+      vivo && (b = vivo.p.delay + vivo.vivo);
+      for (var d = 0; d < this.players.length; d++) {
+        var e = this.players[d];
+        e.is_alive &&
+          a.push({
+            rank: e.rank,
+            name: e.name,
+            user_id: e.id,
+            team: e.team,
+            delay: e.delay,
+            lastturn: e.lastturn,
+            country: e.country,
+            n: e.n,
+          });
+      }
+      a.sort(function (a, b) {
+        return a.delay == b.delay ? a.lastturn - b.lastturn : a.delay - b.delay;
+      });
+      d = JSON.stringify(a) + (vivo ? "|" + vivo.p.id + ":" + vivo.vivo : "");
+      if (this.last_turns_list_json != d) {
+        this.last_turns_list_json = d;
+        for (d = 0; d < a.length; d++) {
+          var e = a[d].delay - b,
+            e = 0 < e ? "+" + e : e,
+            f =
+              OPTIONS.countries && a[d].country
+                ? '<div class="country blackShadow">' + a[d].country + "</div>"
+                : "";
+          $("#turn_line" + d + " .turn_line_name").html(
+            a[d].name +
+              (this.show_player_numbers
+                ? ' <span class="yellow">(' + (a[d].n + 1) + ")</span>"
+                : "")
+          );
+          $("#turn_line" + d + " .turn_line_rank")
+            .removeClass()
+            .addClass("turn_line_rank rank rank" + a[d].rank)
+            .html(f);
+          a[d].team == TEAM_A
+            ? ($("#turn_line" + d + " .turn_line_number")
+                .removeClass("turn_line_number_b")
+                .addClass("turn_line_number_a turn_line_number" + d),
+              $("#turn_line" + d + " .turn_line_name")
+                .removeClass("turn_line_name_b")
+                .addClass("turn_line_name_a turn_line_number" + d))
+            : ($("#turn_line" + d + " .turn_line_number")
+                .removeClass("turn_line_number_a")
+                .addClass("turn_line_number_b turn_line_number" + d),
+              $("#turn_line" + d + " .turn_line_name")
+                .removeClass("turn_line_name_a")
+                .addClass("turn_line_name_b turn_line_number" + d));
+          f = $("#turn_line" + d);
+          a[d].user_id == this.my_user_id
+            ? f.addClass("turn_line_me")
+            : f.removeClass("turn_line_me");
+          vivo
+            ? a[d].user_id == vivo.p.id && (e = vivo.vivo)
+            : a[d].user_id == this.my_user_id && (e = b - c);
+          $("#turn_line" + d + " .turn_line_delay").html(e);
+          f.show();
+        }
+        for (; 8 > d; d++) $("#turn_line" + d).hide();
+      }
+    }
     DangerBound.prototype.StartNextTurn = function () {
       var a = this, c;
       if (this.turn_number == this.sudden_death_at_turn - 20)
@@ -38297,6 +38336,13 @@
         this.UpdateMines();
         this.FocusCameraOnPlayer(c);
         this.start_turn_time = get_time();
+        // lista de turnos com o delay correndo (gme: redesenhada todo quadro)
+        clearInterval(this.liveDelayInterval);
+        this.liveDelayInterval = setInterval(function () {
+          if (a.isGameOver || -1 == a.turn) return (a.liveDelayInterval = clearInterval(a.liveDelayInterval)), a.UpdateTurnList();
+          a.UpdateTurnList();
+        }, 250);
+        this.UpdateTurnList();
         var d = $("#turn_timer");
         this.StopTurnTimer();
         this.dn.isReplay &&
@@ -43363,6 +43409,7 @@
       this.delay = this.delay_before = 0;
       this.lastturn = a[START_GAME_PLAYER.lastturn];
       this.mobile = a[START_GAME_PLAYER.mobile];
+      this.mobile_id = this.mobile;
       this.aim = [
         new Vector(
           a[START_GAME_PLAYER.aim_s1_ang],
@@ -53160,7 +53207,8 @@
                 b.state ? b.state : b.epa ? "move" : void 0
               )),
               this.anim_container.addChild(this.anim_obj),
-              this.addChild(this.anim_container);
+              this.addChild(this.anim_container),
+              b.afterimage && this.CriaRastro(b, c);
         this.created_div = !0;
         b &&
           (b.ion
@@ -53178,6 +53226,40 @@
                 500
               ));
         this.Update(0);
+      }
+    };
+    // Rastro do SS (OPSSBullet [3] 0x4a0cd0 do GunBound: textura por jogador
+    // que guarda posicao e rumo do projetil a cada quadro). Aqui: copias da
+    // bala atras dela, defasadas afterimageGap ms e cada vez mais apagadas.
+    Shot2.prototype.CriaRastro = function (b, c) {
+      this.ghosts = [];
+      for (var k = 1; k <= b.afterimage; k++) {
+        var g = new PIXI.DisplayObjectContainer(),
+          s = new AnimatedSprite(c, b.graphics, 0, 0, BULLET_ANIM_FPS * gSpeedAdjust,
+            !1, void 0 == b.loop ? LOOP_NORMAL : b.loop, 1, !0, !1, !1, void 0,
+            b.epa, b.state ? b.state : b.epa ? "move" : void 0);
+        g.addChild(s);
+        g.alpha = (b.afterimageAlpha || 0.6) * (1 - k / (b.afterimage + 1));
+        g.visible = !1;
+        this.addChildAt(g, 0);
+        this.ghosts.push({ c: g, s: s, k: k });
+      }
+    };
+    Shot2.prototype.AtualizaRastro = function (a, b) {
+      if (!this.ghosts) return;
+      for (var i = 0; i < this.ghosts.length; i++) {
+        var g = this.ghosts[i], t = a - g.k * (b.afterimageGap || 40);
+        if (t < 0) { g.c.visible = !1; continue; }
+        var p = this.GetPosAtTime(t),
+          ang = void 0 === p.a ? this.zp.GetAngleAtTime(t, this.shot.jumps) : p.a;
+        g.c.visible = !0;
+        g.c.x = p.x;
+        g.c.y = p.y;
+        this.shot.no_rotate || (g.c.rotation = AngleToRad(ang));
+        if (b.flipWhenFlyingLeft) {
+          var m = (ang + 360) % 360;
+          g.c.scale.y = 90 < m && 270 > m ? -1 : 1;
+        }
       }
     };
     Shot2.prototype.GetLastPos = CShot.prototype.GetLastPos;
@@ -53204,6 +53286,7 @@
           bt != !!this.shot.behind &&
             ((this.shot.behind = bt), this.onUpdateZ && this.onUpdateZ());
         }
+        this.ghosts && this.AtualizaRastro(a, b);
         var c = this.GetPosAtTime(a),
           d = this.shot.cam_path
             ? this.zp.GetPosAtPath(a, this.shot.cam_path)
@@ -53570,72 +53653,7 @@
     DangerBound2.prototype.UsePressedItem =
       DangerBound.prototype.UsePressedItem;
     DangerBound2.prototype.UpdateTurnList = function () {
-      var a = [],
-        b,
-        c;
-      0 > this.my_player_index
-        ? (c = b = 0)
-        : ((b = this.players[this.my_player_index].delay),
-          (c = this.players[this.my_player_index].delay_before));
-      for (var d = 0; d < this.players.length; d++) {
-        var e = this.players[d];
-        e.is_alive &&
-          a.push({
-            rank: e.rank,
-            name: e.name,
-            user_id: e.id,
-            team: e.team,
-            delay: e.delay,
-            lastturn: e.lastturn,
-            country: e.country,
-            n: e.n,
-          });
-      }
-      a.sort(function (a, b) {
-        return a.delay == b.delay ? a.lastturn - b.lastturn : a.delay - b.delay;
-      });
-      d = JSON.stringify(a);
-      if (this.last_turns_list_json != d) {
-        this.last_turns_list_json = d;
-        for (d = 0; d < a.length; d++) {
-          var e = a[d].delay - b,
-            e = 0 < e ? "+" + e : e,
-            f =
-              OPTIONS.countries && a[d].country
-                ? '<div class="country blackShadow">' + a[d].country + "</div>"
-                : "";
-          $("#turn_line" + d + " .turn_line_name").html(
-            a[d].name +
-              (this.show_player_numbers
-                ? ' <span class="yellow">(' + (a[d].n + 1) + ")</span>"
-                : "")
-          );
-          $("#turn_line" + d + " .turn_line_rank")
-            .removeClass()
-            .addClass("turn_line_rank rank rank" + a[d].rank)
-            .html(f);
-          a[d].team == TEAM_A
-            ? ($("#turn_line" + d + " .turn_line_number")
-                .removeClass("turn_line_number_b")
-                .addClass("turn_line_number_a turn_line_number" + d),
-              $("#turn_line" + d + " .turn_line_name")
-                .removeClass("turn_line_name_b")
-                .addClass("turn_line_name_a turn_line_number" + d))
-            : ($("#turn_line" + d + " .turn_line_number")
-                .removeClass("turn_line_number_a")
-                .addClass("turn_line_number_b turn_line_number" + d),
-              $("#turn_line" + d + " .turn_line_name")
-                .removeClass("turn_line_name_a")
-                .addClass("turn_line_name_b turn_line_number" + d));
-          f = $("#turn_line" + d);
-          a[d].user_id == this.my_user_id
-            ? (f.addClass("turn_line_me"), (e = b - c))
-            : f.removeClass("turn_line_me");
-          $("#turn_line" + d + " .turn_line_delay").html(e);
-          f.show();
-        }
-        for (; 8 > d; d++) $("#turn_line" + d).hide();
-      }
+      return UpdateTurnListGB.call(this);
     };
     DangerBound2.prototype.UpdateGhostsTurn = function () {
       for (var a = this.players.length, b = 0; b < a; b++)
@@ -54248,6 +54266,7 @@
       delete a.avatars.bg;
       delete a.avatars.fg;
       for (var c in a) this[c] = a[c];
+      this.mobile_id = a.mobile;
       b.show_player_numbers && (this.show_player_number = this.n);
       void 0 == this.look &&
         (this.look = this.x < b.dragon2d.ground.w / 2 ? DIR_RIGHT : DIR_LEFT);

@@ -139,7 +139,11 @@ module.exports = class Shoot {
         windPower: this.wind_power,
         espelhos: this.espelhos || null,
         tornados: this.tornados || null,
+        terreno: this.terreno || null,
       });
+      // Grub S2/SS: quem cuida do terreno e' o quique do GBFlight; o world so
+      // explode no fim da janela (forceHit) ou no acerto em mobile.
+      if (this.gbFlight.quica) this.canMapCollide = false;
       // Formula fechada equivalente: e' o que os efeitos sem path desenham e o
       // que os projeteis filhos herdam (power "parent", tornado, espelho).
       const eq = this.gbFlight.equivalente();

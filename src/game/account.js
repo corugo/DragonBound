@@ -4503,7 +4503,8 @@ module.exports = class Account {
           self.player.look = look;
           self.player.ang = ang;
           //console.log("user gamepass");
-          self.room.game.gamePass(self);
+          // _time1 = ms que o jogador gastou na vez (cliente: PassTurn)
+          self.room.game.gamePass(self, _time1);
         }
         break;
       }

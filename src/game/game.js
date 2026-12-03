@@ -1,4 +1,6 @@
 var Types = require("./gametypes");
+// characterdata f34 (gme): somado ao delay de quem passa a vez / estoura o tempo
+const GAME_PASS_EXTRA = 200;
 var Logger = require("./lib/logger");
 var Message = require("./lib/message");
 var World = require("./world");
@@ -882,7 +884,8 @@ module.exports = class Game {
     // ja com a velocidade degradada, reapareceu quicando no tornado deste turno.
     this.world.shoots = {};
     this.world.shoots_count = 0;
-    this.mobileDelay = mobile_data.delay + time * 10;
+    // gme 0x4644c0: base + segundos inteiros * taxa (characterdata f29: 10, Turtle 12)
+    this.mobileDelay = mobile_data.delay + time * (mobile_data.delay_rate || 10);
     if (account.player.TELEPORT == 1) {
       this.thor.active = false;
       let data = {
@@ -954,6 +957,8 @@ module.exports = class Game {
       // Projeteis do disparo de um mobile do original voam com a fisica dele.
       if (GBPhysics.mobileOriginal(mobile_data.name)) {
         data.gb = { nome: mobile_data.name, idx: shootId, qtd: shootData.length };
+        // Grub S2/SS quicam no terreno (GBFlight.quicaColide)
+        if (mobile_data.name === "Grub") data.terreno = (x, y) => self.world.map.IsPixel(x, y);
         // espelhos ativos: a reflexao e' feita dentro da fisica do original
         data.espelhos = ((self.weather && self.weather.active) || [])
           .filter((f) => f && f.id === 7)
@@ -1135,7 +1140,28 @@ module.exports = class Game {
     self.change_wind_power_turn_count++;
   }
 
-  gamePass(account) {
+  // Delay do pass/fim de tempo do gme (pacote 0xc301 -> 0x4644c0 com param 1):
+  // base (f28) + segundos inteiros gastos * taxa (f29) + 200 (f34, igual em
+  // todos os mobiles) - 3 * stat de item do avatar. O tiro selecionado NAO entra:
+  // o turno ainda esta "aguardando acao" (+0x2ac), que e' o que pula o delay
+  // do tiro. passMs = tempo gasto (ms); sem ele vale o turno inteiro (timeout).
+  passDelay(account, passMs) {
+    const p = account.player;
+    const md = Types.MOBILES[p.mobile] || {};
+    const turnoMs = ((this.room && this.room.turn_time) || 20) * 1000;
+    let ms = typeof passMs === "number" && isFinite(passMs) ? passMs : turnoMs;
+    ms = Math.max(0, Math.min(turnoMs, ms));
+    const ava =
+      p.check_my_ava && !isNaN(p.avaDelayTwo) ? p.avaDelayTwo : 0;
+    return Math.round(
+      (md.delay || 0) +
+        Math.trunc(ms / 1000) * (md.delay_rate || 10) +
+        GAME_PASS_EXTRA -
+        3 * ava
+    );
+  }
+
+  gamePass(account, passMs) {
     let self = this;
     let actual_turn = self.getActualTurn();
     self.weather.update();
@@ -1144,7 +1170,7 @@ module.exports = class Game {
     clearTimeout(self.turnPassClock);
     if (typeof account !== "undefined") {
       if (account.player !== null) {
-        account.player.addDelay(self.mobileDelay);
+        account.player.addDelay(self.passDelay(account, passMs));
         account.player.lastturn = actual_turn;
         self.UpdateUserLastTurn(account.user_id, actual_turn);
       }

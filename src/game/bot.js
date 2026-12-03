@@ -471,19 +471,15 @@ module.exports = class Bot {
         return false;
     }
 
-    // Passa a vez gastando poucos segundos de delay. O gamePass cobra
-    // game.mobileDelay, que fica com o valor do ultimo disparo - por isso
-    // ajustamos antes, senao o bot herdaria o delay cheio de um tiro que ele nem
-    // chegou a dar. (1s = 10 pontos de delay.)
+    // Passa a vez gastando poucos segundos: o gamePass cobra o delay de pass
+    // do gme (base + segundos * taxa + 200) com o tempo informado.
     passWithMinimalDelay(secs) {
         var self = this;
         var g = self.room && self.room.game;
         if (!g) return;
         var s = typeof secs === 'number' && secs > 0 ? secs : 1;
-        var md = Types.MOBILES[self.player.mobile];
-        g.mobileDelay = (md && md.delay ? md.delay : 0) + s * 10;
         setTimeout(function () {
-            if (self.room && self.room.game) self.room.game.gamePass(self);
+            if (self.room && self.room.game) self.room.game.gamePass(self, s * 1000);
         }, 300);
     }
 

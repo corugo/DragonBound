@@ -46,6 +46,18 @@ const ARMOR_SS = { tick: 36, pausa: 11, dano: 200, A: 70, B: 134, cratera: 120 }
 // vento) x2, dano x campo 11 (70%) e A x campo 12 (60%) do bloco SS (300, A 46,
 // B 120), divisor do raio do Thor = 6 (+0x328).
 const TURTLE_SS = { tick: 44, pausa: 10, filhos: 6, passo: 6, dano: 70, A: 60, Abase: 46, B: 120 };
+// Grub: S2 (OReflectBullet, [6] 0x499b50) e SS (OMagePSSBullet, [6] 0x4878b0)
+// QUICAM no terreno. Toda batida no chao reflete o rumo pela inclinacao do
+// terreno (0x49acf0, sondas de borda +-8 px, atan2 0x52b7c0) e relanca o
+// projetil nesse rumo com modulo fixo = c12 do bloco (campo +0x168: S2 1800,
+// SS 1600, em 1/256 px por tick). Sem borda valida, sobe reto (90 graus). O contador +0x344 comeca na 1a batida e soma 1 por tick
+// ([2] 0x49ac60 / 0x488900); ao chegar na janela o projetil explode onde
+// estiver (S2: 0x2c = 44 ticks; SS: 2 x 0x5cf178 = 40 ticks). Mobile (+0xa8)
+// encosta = explode na hora. Depois da janela o SS estoura em serie
+// (GRUB_SS_RAJADA explosoes de 27, uma por tick, no mesmo ponto).
+const GRUB_QUIQUE = { 1: 44, 2: 40 };
+const GRUB_QUIQUE_VEL = { 1: 1800, 2: 1600 };
+const GRUB_SS_RAJADA = 10;
 
 const idiv = (a, b) => Math.trunc(a / b);
 const mod360 = (g) => ((g % 360) + 360) % 360;
@@ -274,8 +286,12 @@ class GBFlight {
   // nome: mobile do original | tipo: 0..2 | pj: {dA,dE,dF,mov,fase}
   // x0,y0: boca (px) | ang: angulo de mundo (0 dir, 90 cima) | barra: 0..400
   // windAng/windPower: como o servidor guarda (empurra para windAng + 180).
-  constructor({ nome, tipo, pj, x0, y0, ang, barra, windAng = 0, windPower = 0, espelhos = null, tornados = null, estado = null }) {
+  constructor({ nome, tipo, pj, x0, y0, ang, barra, windAng = 0, windPower = 0, espelhos = null, tornados = null, estado = null, terreno = null }) {
     const mb = MOBILES[nome];
+    // Quique do Grub (S2/SS): precisa do terreno (x, y) => solido
+    this.quica = nome === "Grub" && GRUB_QUIQUE[tipo] && typeof terreno === "function"
+      ? { janela: GRUB_QUIQUE[tipo], vel: GRUB_QUIQUE_VEL[tipo], terreno, inicio: null, fim: null }
+      : null;
     this.espelhos = espelhos;
     this.tornados = tornados && tornados.length ? tornados : null;
     this.torn = null;
@@ -428,9 +444,24 @@ class GBFlight {
         return;
       }
     }
+    if (this.quica && this.quica.fim !== null) {
+      // estourou: fica parado no ponto da explosao
+      const u = this.pts[this.pts.length - 1];
+      this.pts.push({ x: u.x, y: u.y, cx: u.cx, cy: u.cy, vx: 0, vy: 0 });
+      return;
+    }
+    if (this.quica && this.quica.inicio !== null && this.pts.length - this.quica.inicio >= this.quica.janela) {
+      // fim da janela: explode onde estiver (no ar ou parado no chao)
+      this.quica.fim = this.pts.length;
+      const u = this.pts[this.pts.length - 1];
+      this.pts.push({ x: u.x, y: u.y, cx: u.cx, cy: u.cy, vx: 0, vy: 0 });
+      return;
+    }
     if (this.mov === "boomer") this.boomerAntes();
+    const px0 = this.cx, py0 = this.cy;
     this.cx += s.vx;
     this.cy += s.vy;
+    if (this.quica && this.quicaColide(px0, py0)) return;
     const d = this.desvio();
     if (this.tornados) {
       const pcx = Math.floor(this.cx / 256);
@@ -450,6 +481,50 @@ class GBFlight {
     const e = espelhoCruzado(this.espelhos, Math.floor(x / 256), Math.floor(y / 256), this.ultimoEspelho);
     if (e !== null) { s.vx = -s.vx; this.ultimoEspelho = e; }
     this.pts.push({ x, y, cx: this.cx, cy: this.cy, vx: s.vx, vy: s.vy, atras: !!this.torn && s.vx < 0 });
+  }
+
+  // Grub S2/SS: anda o trecho do tick pixel a pixel; no 1o pixel solido volta
+  // ao ultimo livre e reflete o rumo pela normal do terreno ali (soma dos
+  // vetores ate os pixels solidos num raio de 8 px, como as sondas +-8 de
+  // 0x49acf0); o modulo passa a ser q.vel. Devolve true se quicou.
+  quicaColide(px0, py0) {
+    const s = this.s, q = this.quica;
+    const x0 = px0 / 256, y0 = py0 / 256, x1 = this.cx / 256, y1 = this.cy / 256;
+    const n = Math.max(1, Math.ceil(Math.max(Math.abs(x1 - x0), Math.abs(y1 - y0))));
+    let lx = Math.floor(x0), ly = Math.floor(y0), bate = null;
+    for (let k = 1; k <= n; k++) {
+      const x = Math.floor(x0 + ((x1 - x0) * k) / n), y = Math.floor(y0 + ((y1 - y0) * k) / n);
+      if (y >= 0 && q.terreno(x, y)) { bate = { x, y }; break; }
+      lx = x; ly = y;
+    }
+    if (!bate) return false;
+    let nx = 0, ny = 0;
+    for (let dy = -8; dy <= 8; dy++)
+      for (let dx = -8; dx <= 8; dx++) {
+        if (dx * dx + dy * dy > 64) continue;
+        if (bate.y + dy >= 0 && q.terreno(bate.x + dx, bate.y + dy)) { nx -= dx; ny -= dy; }
+      }
+    let m = Math.hypot(nx, ny);
+    let rx, ry;
+    if (m === 0) { rx = 0; ry = -1; }
+    else {
+      nx /= m; ny /= m;
+      const vn = s.vx * nx + s.vy * ny;
+      rx = vn < 0 ? s.vx - 2 * vn * nx : s.vx;
+      ry = vn < 0 ? s.vy - 2 * vn * ny : s.vy;
+      const r = Math.hypot(rx, ry);
+      if (r === 0) { rx = nx; ry = ny; } else { rx /= r; ry /= r; }
+    }
+    s.vx = Math.trunc(rx * q.vel);
+    s.vy = Math.trunc(ry * q.vel);
+    if (q.inicio === null) q.inicio = this.pts.length;
+    this.cx = lx * 256 + 128;
+    this.cy = ly * 256 + 128;
+    s.vx += s.ax;
+    s.vy += s.ay;
+    if (this.apice === null && s.vy > 0) this.apice = this.pts.length;
+    this.pts.push({ x: this.cx, y: this.cy, cx: this.cx, cy: this.cy, vx: s.vx, vy: s.vy, quique: true });
+    return true;
   }
 
   ensure(i) {
@@ -717,4 +792,5 @@ module.exports = {
     const A = Math.trunc((ARMOR_SS.A * ARMOR_SS.cratera) / 100);
     return [Math.trunc(((A / 2) * ARMOR_SS.B) / 100), Math.trunc(A / 2)];
   })(),
+  GRUB_SS_RAJADA,
 };

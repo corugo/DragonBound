@@ -681,6 +681,10 @@ jumps:[],
             if (Array.isArray(shoot.pala_bunge) && shoot.pala_bunge[0] > 0)
               shoot.pala_bunge = GBPhysics.BOOMER_SS_CRATERA2.slice();
           }
+          // Grub S2/SS: acabou a janela de quiques -> explode onde estiver.
+          if (shoot.gbFlight && shoot.gbFlight.quica && shoot.gbFlight.quica.fim !== null &&
+              shoot.time >= shoot.gbFlight.quica.fim * GBPhysics.SRV_TICKS)
+            shoot.forceHit = true;
           // ForceController.cast(shoot, self.game.weather.client.active);
           ////console.log(self.shoots[id]);
           //var ang = shoot.GetAngleAtTime();
@@ -773,7 +777,8 @@ jumps:[],
                 let heal = shoot.heal;
                 let shdm = 0;
 
-                if (shoot.canCollide && x11 === 0) fullcollide = true;
+                // Raio do S2 do Lightning: a diagonal so para no terreno.
+                if (shoot.canCollide && x11 === 0 && !shoot.atravessaCorpo) fullcollide = true;
 
                 // Varredura do SS da Aduka (OAdukaPSSBullet, 0x4515e0): a cada
                 // tick o projetil testa os 8 jogadores com 0x42a780 - distancia
@@ -1257,6 +1262,8 @@ jumps:[],
               if (!shoot.isthor) self.tricoChamas(shoot);
               if (!shoot.isthor) self.iceSSVuln(shoot);
               if (!shoot.isthor) self.dragonFilhotes(shoot);
+              if (!shoot.isthor) self.grubRajada(shoot);
+              if (!shoot.isthor) self.choqueSlash(shoot);
             }
             // Tiro que saiu da tela (fundo/laterais) some sem invocar nada:
             // nem o raio do Thor nem o raio do clima.
@@ -2057,6 +2064,7 @@ jumps:[],
       if (dn) ionGB.damage = dn;
       if (cr) ionGB.pala_bunge = [cr[0], cr[1]];
     }
+    if (nomeIon === "Knight") Object.assign(ionGB, this.espadaKnight(data));
     self.shoots[self.shoots_count] = new Shoot({
       ...shootConfig,
       ...data.config,
@@ -2066,6 +2074,58 @@ jumps:[],
     self.shoots_data[self.shoots_complete].isStage = true;
     self.shoots_count++;
     self.shootPushData();
+  }
+
+  // Espadas do Knight (OKnightIon [2] 0x4802e0 -> OKnightBullet 0x434420).
+  // Cada espada espera parada +0x344 ticks ([2] 0x47eb90, toca "15s1fire" ao
+  // sair) e voa em linha reta ate o impacto:
+  // - S1/S2: o ion fica a 200 (S1) / 400 (S2) px acima do atirador; a espada k
+  //   nasce na posicao do ion girada em volta do impacto por d_k (S1 0, +4,
+  //   -4; S2 0, +2, -2, +4, -4 graus), na mesma distancia, apontada para o
+  //   impacto. Esperas S1 3/7/7, S2 3/7/7/11/11 ticks.
+  // - SS (0x47fe80): ion 400 px acima do atirador; 4 colunas em x = impacto +
+  //   (-40, -13, +14, +41) (passo trunc(tan 4 * 400) = 27, espelhado pelo
+  //   lado do tiro) com rumo 276/272/268/264 graus; o laco de 8 desfaz o passo
+  //   no 4o, entao cada coluna solta 2 espadas. Esperas 0, 2, ..., 14 ticks.
+  espadaKnight(data) {
+    const pl = data.account.player;
+    const k = data.config.iD || 0;
+    const T = { x: data.a.x, y: data.a.y };
+    const t0 = data.stime + data.time * 2;
+    const tick = GBPhysics.SRV_TICKS * 2; // stime por tick do original
+    if (data.type === 2) {
+      const yIon = pl.y - 400;
+      const passo = Math.trunc(Math.tan((4 * Math.PI) / 180) * 400);
+      const esquerda = data.ang > 90 && data.ang < 270; // vx < 0
+      let off = esquerda ? Math.trunc(passo / 2) + passo : -passo - Math.trunc(passo / 2);
+      let dOff = esquerda ? -passo : passo;
+      let ang = esquerda ? 264 : 276, dAng = esquerda ? 4 : -4;
+      for (let i = 0; i < k; i++) {
+        if (i === 3) { dOff = -dOff; dAng = -dAng; }
+        else { off += dOff; ang += dAng; }
+      }
+      return { x0: T.x + off, y0: yIon, ang: ang, stime: t0 + k * 2 * tick };
+    }
+    const O = { x: this.game.ion.x + pl.x, y: pl.y + (data.type === 0 ? -200 : -400) };
+    const deltas = data.type === 0 ? [0, 4, -4] : [0, 2, -2, 4, -4];
+    const esperas = data.type === 0 ? [3, 7, 7] : [3, 7, 7, 11, 11];
+    const R = Math.hypot(O.x - T.x, O.y - T.y);
+    const fi = Math.atan2(-(O.y - T.y), O.x - T.x) + ((deltas[k] || 0) * Math.PI) / 180;
+    const x0 = T.x + Math.cos(fi) * R, y0 = T.y - Math.sin(fi) * R;
+    let ang = (Math.atan2(-(T.y - y0), T.x - x0) * 180) / Math.PI;
+    if (ang < 0) ang += 360;
+    return { x0: Math.round(x0), y0: Math.round(y0), ang, stime: t0 + (esperas[k] || 0) * tick };
+  }
+
+  // Choque do raio do S2 do Lightning (OSlashLightningBullet 0x49e5a0): onde
+  // a diagonal toca o terreno, 0x442a10(x, y, P*(-+7)/10, P, c11, c12) com o
+  // bloco S2 (P = 70, c11 = 70, c12 = 20): varre de volta pela diagonal do
+  // raio (49 px por passo) testando um circulo de 70 px; dano 70 + 20.
+  choqueSlash(shoot) {
+    if (!shoot.slashLado || !shoot.a || shoot._outOfBounds) return;
+    const P = 70;
+    this.aplicaChoque(Math.round(shoot.a.x), Math.round(shoot.a.y), P, 70 + 20,
+      Math.trunc((P * 7 * shoot.slashLado) / 10));
   }
 
   // Choque do relampago do clima (.gme 0x442a10 + ProcessLightningShock
@@ -2087,7 +2147,7 @@ jumps:[],
             data.type === 0 ? 0 : data.type === 2 ? 2 : 1
           );
     const dano = Math.trunc(20 / (div > 0 ? div : 1)) + 20;
-    self.aplicaChoque(x, yc, 25, dano);
+    self.aplicaChoque(x, yc, 25, dano, 0);
   }
 
   // Choque do .gme (0x442a10/0x442f20 marcam, ProcessLightningShock 0x443320
@@ -2095,7 +2155,11 @@ jumps:[],
   // cadeia, quem estiver a menos de R px de um chocado. Cada um toma o dano
   // UMA vez por turno (flag +0x108 do personagem = world.turnoChoque) e toca
   // a animacao "shock".
-  aplicaChoque(x, y, R, dano) {
+  // passo (0x442a10, 3o argumento): com numero, o choque VARRE a partir de
+  // (x, y): testa o circulo, anda passo em x e sobe trunc(R*7/10) (R se passo
+  // = 0) e repete ate sair do mapa por cima ou pelos lados. Sem passo
+  // (undefined) testa so o ponto (0x442f20, bala eletrica).
+  aplicaChoque(x, y, R, dano, passo) {
     const self = this;
     const vivos = [];
     self.game.room.forPlayers(function (account) {
@@ -2109,8 +2173,19 @@ jumps:[],
       p._choque = self.turnoChoque;
       chocados.push(p);
     };
-    for (const p of vivos)
-      if ((p.x - x) * (p.x - x) + (p.y - y) * (p.y - y) < R2) marca(p);
+    const pontos = [];
+    if (typeof passo === "number" && R > 0) {
+      const sobe = passo !== 0 ? Math.trunc((R * 7) / 10) : R;
+      let px = x, py = Math.min(y, self.map.h);
+      for (let n = 0; py >= 0 && px >= 0 && px < self.map.w && n < 1000; n++) {
+        pontos.push([px, py]);
+        px += passo;
+        py -= sobe;
+      }
+    } else pontos.push([x, y]);
+    for (const [cx, cy] of pontos)
+      for (const p of vivos)
+        if ((p.x - cx) * (p.x - cx) + (p.y - cy) * (p.y - cy) < R2) marca(p);
     for (let i = 0; i < chocados.length; i++)
       for (const p of vivos) {
         const c = chocados[i];
@@ -2356,7 +2431,7 @@ jumps:[],
       const x = Math.round(p.x);
       let yc = 0;
       while (yc < self.map.h && !self.map.IsPixel(x, yc)) yc++;
-      self.aplicaChoque(x, yc, 120, 26 + 20);
+      self.aplicaChoque(x, yc, 120, 26 + 20, 0);
       data.config = { ...cfg, stime: data.stime + data.time * 2, iD: i };
       data.a = { x: x, y: yc };
       self.addlightning(data);
@@ -2418,6 +2493,44 @@ jumps:[],
     }
   }
 
+  // --- SS do Grub (OMagePSSBullet 0x4878b0) --------------------------------
+  // Passada a janela de quiques, o projetil explode a cada tick em que encosta
+  // (bloco SS: 27 de dano, cratera [18, 18]) em vez de quicar: a "rajada". O
+  // 1o estouro e' o proprio projetil; os demais saem aqui, um por tick do
+  // original (48 de stime), no mesmo ponto, ate GRUB_SS_RAJADA no total.
+  grubRajada(shoot) {
+    if (!shoot.a || shoot.grubEstouro || shoot.type !== 2) return;
+    if (GBPhysics.nomeOriginalDe(shoot, Types) !== "Grub") return;
+    const dano = GBPhysics.danoOriginal("Grub", 2) || 27;
+    const cr = (GBPhysics.MOBILES.Grub.cratera || [])[2] || [18, 18];
+    const ix = Math.trunc(shoot.a.x), iy = Math.trunc(shoot.a.y);
+    const t0 = shoot.stime + shoot.time * 2;
+    for (let i = 1; i < GBPhysics.GRUB_SS_RAJADA; i++) {
+      const sh = new Shoot({
+        x0: ix,
+        y0: iy,
+        ang: 0,
+        power: 0,
+        type: shoot.type,
+        stime: t0 + i * GBPhysics.SRV_TICKS * 2,
+        account: shoot.account,
+        shootId: shoot.shootId,
+        gbEstado: { x: ix * 256, y: iy * 256, vx: 0, vy: 0, ax: 0, ay: 0, nome: "Grub" },
+        damage: dano,
+        pala_bunge: [cr[0], cr[1]],
+        image: shoot.image,
+        explode: shoot.explode,
+        ss: shoot.ss,
+        no_sound: i % 3 !== 0,
+      });
+      sh.grubEstouro = true;
+      sh.thorAt = { x: ix, y: iy };
+      this.shoots[this.shoots_count] = sh;
+      this.shoots_count++;
+      this.shootPushData();
+    }
+  }
+
   iceSSVuln(shoot) {
     if (!shoot.a || shoot.isthor || shoot.type !== 2) return;
     if (GBPhysics.nomeOriginalDe(shoot, Types) !== "Ice") return;
@@ -2436,6 +2549,7 @@ jumps:[],
     if (data.is === "weatherLightning") self.choqueRelampago(data);
     var x = data.config.addx0 ? data.a.x + data.config.addx0 : data.a.x;
     var y = -1000;
+    let slash = 0;
     // Lightning S2 (OSlashLightningBullet [6] 0x49e5a0): os dois raios descem
     // em diagonal de 45 graus passando pelo impacto (coluna x - y + t e
     // x + y - t, linha t a partir do topo) e caem no primeiro pixel de
@@ -2451,6 +2565,7 @@ jumps:[],
       const folga = lado < 0 ? data.a.x : self.map.w - 1 - data.a.x;
       y = Math.max(0, Math.trunc(data.a.y - folga));
       x = data.a.x + lado * (data.a.y - y);
+      slash = lado;
     }
     self.game.Lightning.angle =
       (-Math.atan2(data.a.y - y, data.a.x - x) * 180) / Math.PI;
@@ -2484,6 +2599,7 @@ jumps:[],
         : GBPhysics.nomeOriginalDe(data, Types) === "Lightning"
         ? { damage: GBPhysics.danoOriginal("Lightning", 2) }
         : {}),
+      ...(slash ? { atravessaCorpo: true, slashLado: slash } : {}),
     });
     //	console.log({soy:"ligt",data:{...shootConfig,...data.config}});
     self.shoots_data[self.shoots_complete].isStage = true;

@@ -1958,21 +1958,21 @@ Types.MOBILES = [
           addAtEnd: ["ion"],
           ion: [ // gme: 3 espadas (bloco S1), convergem no impacto
             {
-              addtime: 200,
+              addtime: 0, // espera do gme: world.espadaKnight
               damage: 0, // gme: GBPhysics (addion)
               pala_bunge: [24, 20],
               image: Types.BULLETS.KNIGHTION,
               explode: Types.EXPLODE.KNIGHT,
             },
             {
-              addtime: 200,
+              addtime: 0, // espera do gme: world.espadaKnight
               damage: 0, // gme: GBPhysics (addion)
               pala_bunge: [24, 20],
               image: Types.BULLETS.KNIGHTION,
               explode: Types.EXPLODE.KNIGHT,
             },
             {
-              addtime: 200,
+              addtime: 0, // espera do gme: world.espadaKnight
               damage: 0, // gme: GBPhysics (addion)
               pala_bunge: [24, 20],
               image: Types.BULLETS.KNIGHTION,
@@ -1994,35 +1994,35 @@ Types.MOBILES = [
           addAtEnd: ["ion"],
           ion: [ // gme: 5 espadas (bloco S2), convergem no impacto
             {
-              addtime: 120,
+              addtime: 0, // espera do gme: world.espadaKnight
               damage: 0, // gme: GBPhysics (addion)
               pala_bunge: [24, 20],
               image: Types.BULLETS.KNIGHTION,
               explode: Types.EXPLODE.KNIGHT,
             },
             {
-              addtime: 120,
+              addtime: 0, // espera do gme: world.espadaKnight
               damage: 0, // gme: GBPhysics (addion)
               pala_bunge: [24, 20],
               image: Types.BULLETS.KNIGHTION,
               explode: Types.EXPLODE.KNIGHT,
             },
             {
-              addtime: 120,
+              addtime: 0, // espera do gme: world.espadaKnight
               damage: 0, // gme: GBPhysics (addion)
               pala_bunge: [24, 20],
               image: Types.BULLETS.KNIGHTION,
               explode: Types.EXPLODE.KNIGHT,
             },
             {
-              addtime: 120,
+              addtime: 0, // espera do gme: world.espadaKnight
               damage: 0, // gme: GBPhysics (addion)
               pala_bunge: [24, 20],
               image: Types.BULLETS.KNIGHTION,
               explode: Types.EXPLODE.KNIGHT,
             },
             {
-              addtime: 120,
+              addtime: 0, // espera do gme: world.espadaKnight
               damage: 0, // gme: GBPhysics (addion)
               pala_bunge: [24, 20],
               image: Types.BULLETS.KNIGHTION,
@@ -2045,56 +2045,56 @@ Types.MOBILES = [
           ss: true,
           ion: [ // gme: leque de 8 espadas (bloco SS), fecham no impacto
             {
-              addtime: 75,
+              addtime: 0, // espera do gme: world.espadaKnight
               damage: 0, // gme: GBPhysics (addion)
               pala_bunge: [24, 20],
               image: Types.BULLETS.KNIGHTION,
               explode: Types.EXPLODE.KNIGHT,
             },
             {
-              addtime: 75,
+              addtime: 0, // espera do gme: world.espadaKnight
               damage: 0, // gme: GBPhysics (addion)
               pala_bunge: [24, 20],
               image: Types.BULLETS.KNIGHTION,
               explode: Types.EXPLODE.KNIGHT,
             },
             {
-              addtime: 75,
+              addtime: 0, // espera do gme: world.espadaKnight
               damage: 0, // gme: GBPhysics (addion)
               pala_bunge: [24, 20],
               image: Types.BULLETS.KNIGHTION,
               explode: Types.EXPLODE.KNIGHT,
             },
             {
-              addtime: 75,
+              addtime: 0, // espera do gme: world.espadaKnight
               damage: 0, // gme: GBPhysics (addion)
               pala_bunge: [24, 20],
               image: Types.BULLETS.KNIGHTION,
               explode: Types.EXPLODE.KNIGHT,
             },
             {
-              addtime: 75,
+              addtime: 0, // espera do gme: world.espadaKnight
               damage: 0, // gme: GBPhysics (addion)
               pala_bunge: [24, 20],
               image: Types.BULLETS.KNIGHTION,
               explode: Types.EXPLODE.KNIGHT,
             },
             {
-              addtime: 75,
+              addtime: 0, // espera do gme: world.espadaKnight
               damage: 0, // gme: GBPhysics (addion)
               pala_bunge: [24, 20],
               image: Types.BULLETS.KNIGHTION,
               explode: Types.EXPLODE.KNIGHT,
             },
             {
-              addtime: 75,
+              addtime: 0, // espera do gme: world.espadaKnight
               damage: 0, // gme: GBPhysics (addion)
               pala_bunge: [24, 20],
               image: Types.BULLETS.KNIGHTION,
               explode: Types.EXPLODE.KNIGHT,
             },
             {
-              addtime: 75,
+              addtime: 0, // espera do gme: world.espadaKnight
               damage: 0, // gme: GBPhysics (addion)
               pala_bunge: [24, 20],
               image: Types.BULLETS.KNIGHTION,
@@ -2664,6 +2664,7 @@ Types.MOBILES = [
   },
   {
     delay: 490,
+    delay_rate: 12, // characterdata f29: delay por segundo na vez (os outros 10)
     name: "Turtle",
     file: "turtle",
     player_x: -1,
@@ -3056,6 +3057,7 @@ Types.MOBILES = [
     ],
   },
   {
+    delay: 490, // characterdata campo 28 (sem ele o delay do turno virava NaN)
     name: "Grub",
     file: "grub",
     player_x: 5,
@@ -3063,8 +3065,50 @@ Types.MOBILES = [
     hp: 1000,
     explodes: [Types.EXPLODE.GRUB1, Types.EXPLODE.GRUB2, Types.EXPLODE.GRUBSS],
     bullets: [Types.BULLETS.GRUB1, Types.BULLETS.GRUB2, Types.BULLETS.GRUBSS],
+    // GunBound original (characterdata rec 12; disparo 0x474680): S1 1 OBullet
+    // (A+2) 190 [36,25]; S2 4 OReflectBullet no leque (E+1,F+25) (0)
+    // (E-1,F-25) (E-2,F-50), 92 [22,19], quicam 44 ticks; SS 1 OMagePSSBullet
+    // (A+2), quica 40 ticks e estoura 10x 27 [18,18]. Desvios, quique e dano
+    // vem de gunboundDados/GBPhysics. Delays 250/400/800 (campos 30-32).
+    shoots: [
+      [
+        {
+          delay: 250,
+          addtime: 0,
+          damage: 190,
+          pala_bunge: [36, 25],
+          image: Types.BULLETS.GRUB1,
+          explode: Types.EXPLODE.GRUB1,
+          weight: 389,
+          friccion: 0,
+        },
+      ],
+      [0, 1, 2, 3].map((i) => ({
+        ...(i === 0 ? { delay: 400 } : {}),
+        addtime: 0,
+        damage: 92,
+        pala_bunge: [22, 19],
+        image: Types.BULLETS.GRUB2,
+        explode: Types.EXPLODE.GRUB2,
+        weight: 389,
+        friccion: 0,
+        ...(i > 0 ? { no_sound: true } : {}),
+      })),
+      [
+        {
+          delay: 800,
+          addtime: 0,
+          damage: 27,
+          pala_bunge: [18, 18],
+          image: Types.BULLETS.GRUBSS,
+          explode: Types.EXPLODE.GRUBSS,
+          weight: 389,
+          ss: true,
+          friccion: 0,
+        },
+      ],
+    ],
     graphics: [[80, 72, 33, 41]],
-    /** @TODO falta definir*/
     minang: 30,
     maxang: 60,
     ax: 61.0,
