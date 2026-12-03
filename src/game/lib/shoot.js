@@ -149,10 +149,16 @@ module.exports = class Shoot {
       this.weight = eq.weight;
       this.v = new Vector2(this.ang, this.power);
       this.boomerSS = pj.mov === "boomer" && this.type === 2;
+      // SS do Nak: espoleta de proximidade (world, ONakPSSBullet 0x48a8f0)
+      this.nakSS = gb.nome === "Nak" && this.type === 2;
       // Kalsiddon: a divisao em teleguiados e' do world; os filhos antigos do
       // DragonBound (addAtMaxT "bulets") saem.
       if (this.gbFlight.kals && Array.isArray(this.addAtMaxT))
         this.addAtMaxT = this.addAtMaxT.filter((k) => k !== "bulets");
+      // SS do Dragon: os 5 filhotes (ODragonBaby) sao do world
+      // (world.dragonFilhotes); os 6 "ion" do DragonBound saem.
+      if (gb.nome === "Dragon" && this.type === 2 && Array.isArray(this.addAtEnd))
+        this.addAtEnd = this.addAtEnd.filter((k) => k !== "ion");
       // SS do Turtle: a divisao em 6 e' do world (world.turtleDivide); a troca
       // de imagem e os 4 filhos do DragonBound no apice saem.
       if (this.gbFlight.turtleSS && Array.isArray(this.addAtMaxT))

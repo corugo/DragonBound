@@ -672,6 +672,15 @@ jumps:[],
             if (Array.isArray(shoot.pala_bunge) && shoot.pala_bunge[0] > 0)
               shoot.pala_bunge = GBPhysics.ARMOR_SS_CRATERA2.slice();
           }
+          // SS do Boomer: acabou a "change" -> dano x2 e cratera com A x1,2
+          // (GBPhysics.BOOMER_SS_*). Bateu antes, fica no 1o estagio.
+          if (shoot.boomerSS && shoot.gbFlight && !shoot._boomerEstagio2 &&
+              shoot.time >= GBPhysics.BOOMER_SS_ESTAGIO2_T) {
+            shoot._boomerEstagio2 = true;
+            if (typeof shoot.damage === "number") shoot.damage = Math.trunc(shoot.damage * 2);
+            if (Array.isArray(shoot.pala_bunge) && shoot.pala_bunge[0] > 0)
+              shoot.pala_bunge = GBPhysics.BOOMER_SS_CRATERA2.slice();
+          }
           // ForceController.cast(shoot, self.game.weather.client.active);
           ////console.log(self.shoots[id]);
           //var ang = shoot.GetAngleAtTime();
@@ -699,6 +708,7 @@ jumps:[],
           if (shoot.homingFlight) this.kalsHoming(shoot);
           this.checkCollision(shoot);
           this.checkWeatersCast(shoot);
+          if (!shoot.damageComplete) this.mageSSEscudo(shoot);
 
           if (!shoot.damageComplete) {
             self.game.room.forPlayers(function (account) {
@@ -736,6 +746,14 @@ jumps:[],
                 const _mobAlvo = Types.MOBILES[player.mobile];
                 const corpo = GBPhysics.corpoDe(_mobAlvo && _mobAlvo.name);
                 let x11 = GBPhysics.acertaCorpo(shoot.a.x, shoot.a.y, player, corpo) ? 0 : 1;
+                // SS do Nak (ONakPSSBullet [5] 0x48a8f0): atravessa o terreno e
+                // explode quando 0x42a780 acha um mobile com (x, y - 10) a menos
+                // de A / div do projetil (A = 70; div 4 nos 10 primeiros ticks do
+                // original, 3 depois - [2] 0x452800 grava +0x34c).
+                // Tambem explode ao tocar o corpo (0x458380), como os outros.
+                if (shoot.nakSS && x11 === 1)
+                  x11 = Math.hypot(player.x - shoot.a.x, player.y - 10 - shoot.a.y) <
+                    Math.trunc(70 / (shoot.time > 10 * 24 ? 3 : 4)) ? 0 : 1;
                 let distf = {
                   x: Math.sqrt(Math.pow(player.x - shoot.a.x, 2) + 0),
                   y: Math.sqrt(0 + Math.pow(player.y - shoot.a.y, 2)),
@@ -836,6 +854,10 @@ jumps:[],
                     if (_v > 0) {
                       dm = _v;
                       areacollide = true;
+                      // S2 do Ice (OIceBullet 0x4785d0): passa o vetor {0,0,5,0}
+                      // ao 0x464ab0 -> +5 de vulnerabilidade a tiros do bit 2.
+                      if (shoot.type === 1 && !shoot.isthor && GBPhysics.nomeOriginalDe(shoot, Types) === "Ice")
+                        GBPhysics.somaVuln(player, [0, 0, 5, 0]);
                     } else if (fullcollide) dm = 0;
                   }
                   if (fullcollide || areacollide) {
@@ -1232,10 +1254,15 @@ jumps:[],
               self.addAtTime(shoot);
               if (!shoot.isthor) self.choqueEletrico(shoot);
               if (!shoot.isthor) self.cristalJD(shoot);
+              if (!shoot.isthor) self.tricoChamas(shoot);
+              if (!shoot.isthor) self.iceSSVuln(shoot);
+              if (!shoot.isthor) self.dragonFilhotes(shoot);
             }
             // Tiro que saiu da tela (fundo/laterais) some sem invocar nada:
             // nem o raio do Thor nem o raio do clima.
-            if (!shoot._outOfBounds) self.addWeatherDamage(shoot);
+            // Chamas do SS do Trico sao objetos de explosao (0x435da0), nao
+            // projeteis: no .gme so a colisao de projetil chama o Thor/clima.
+            if (!shoot._outOfBounds && !shoot.tricoChama) self.addWeatherDamage(shoot);
 
             //	console.log("====================== Final Shoot ============================")
             //	console.log(`Shoot`, this.shoots_data[this.shoots_complete])
@@ -1829,6 +1856,7 @@ jumps:[],
     let self = this;
     if (data.addAtEnd)
       for (const add of data.addAtEnd) {
+        if (add === "lightning" && self.lightningSS(data)) continue;
         for (let i = 0; i < data[add].length; i++) {
           //		console.log(`add ${add} id: ${i} at End`)
           data.config = data[add][i];
@@ -2013,9 +2041,26 @@ jumps:[],
       shootId: data.shootId,
       ionId: data.config.iD,
     };
+    // A.Sate: cada raio do satelite (ORealLaser, criado por 0x4332a0) carrega
+    // o bloco do tiro do atirador pelo 0x421ed0 (mobile 9): S1 o bloco S1, S2
+    // o bloco S2 e SS o bloco SS. O divisor passado (1/3/8) so divide o bonus
+    // de item/avatar, nao o dano base. Cada raio fere com o dano cheio.
+    const nomeIon = GBPhysics.nomeOriginalDe(data, Types);
+    const ionGB = {};
+    // Knight: as espadas do OKnightIon (0x4802e0 -> 0x434420 -> 0x421ed0,
+    // mobile 14) carregam o bloco do tiro do mesmo jeito: S1 3 espadas
+    // (bloco S1), S2 5 (bloco S2) e SS 8 em leque (bloco SS); todas fecham no
+    // ponto do impacto (passo tan(4 graus)*altura e inclinacao de 4 graus).
+    if (nomeIon === "A.Sate" || nomeIon === "Knight") {
+      const dn = GBPhysics.danoOriginal(nomeIon, data.type);
+      const cr = (GBPhysics.MOBILES[nomeIon].cratera || [])[data.type];
+      if (dn) ionGB.damage = dn;
+      if (cr) ionGB.pala_bunge = [cr[0], cr[1]];
+    }
     self.shoots[self.shoots_count] = new Shoot({
       ...shootConfig,
       ...data.config,
+      ...ionGB,
     });
     //	console.log({soy:"addBulet",data:{...shootConfig,...data.config}});
     self.shoots_data[self.shoots_complete].isStage = true;
@@ -2199,11 +2244,214 @@ jumps:[],
     }
   }
 
+  // --- SS do Trico (OTricoPSSBullet, vtable 0x5762dc) ----------------------
+  // Ao explodir ([8] 0x4a2050) cria a chama "ssflame4" e zera um contador; a
+  // cada tick seguinte ([2] 0x4a28b0 -> 0x4a1c40) o contador sobe ate 20 e,
+  // nos ticks pares 2..16, solta uma explosao 0x435da0(dono, Trico, .., 2, SS):
+  // o bloco SS do Trico (dano 256, A 120, B 120) em meia escala (0x4446d0
+  // divide dano e A por 2) -> dano 128, cratera [36, 30]. Posicao (0x4a1f27):
+  // impacto + (r % P) - P/2 em x E em y (dois sorteios), P = campo 79 (50),
+  // r de um gerador linear semeado com x + y do impacto.
+  tricoChamas(shoot) {
+    if (!shoot.a || shoot.isthor || shoot.tricoChama) return;
+    if (shoot.type !== 2) return;
+    if (GBPhysics.nomeOriginalDe(shoot, Types) !== "Trico") return;
+    const P = 50, base = GBPhysics.danoOriginal("Trico", 2) || 256;
+    const cr = (GBPhysics.MOBILES.Trico.cratera || [])[2] || [72, 60];
+    const dano = Math.trunc(base / 2);
+    // A/2 -> ry; B fica (rx = ry * B / 100)
+    const ry = Math.trunc(cr[1] / 2), rx = Math.trunc((ry * cr[0]) / cr[1]);
+    const ix = Math.trunc(shoot.a.x), iy = Math.trunc(shoot.a.y);
+    let seed = (ix + iy) | 0;
+    const t0 = shoot.stime + shoot.time * 2; // ms do cliente no impacto
+    for (let q = 2; q <= 16; q += 2) {
+      const a = Math.imul(seed, 0x343fd);
+      const off = ((a + 0x5809315) >>> 0) % P - (P >> 1);
+      const i4 = ((Math.imul((a + 0x5809316) | 0, 0x61) >>> 0) % 1000001 + seed) | 0;
+      const a3 = Math.imul(i4, 0x343fd);
+      const offY = ((a3 + 0x5809315) >>> 0) % P - (P >> 1);
+      seed = ((Math.imul((a3 + 0x5809316) | 0, 0x61) >>> 0) % 1000001 + i4) | 0;
+      const fx = ix + off, fy = iy + offY;
+      // 0x435da0 descarta fora do mapa (x fora da largura, y < -200 ou >= altura)
+      if (fx < 0 || fx >= this.map.w || fy < -200 || fy >= this.map.h) continue;
+      const sh = new Shoot({
+        x0: fx,
+        y0: fy,
+        ang: 0,
+        power: 0,
+        type: shoot.type,
+        stime: t0 + q * 48,
+        account: shoot.account,
+        shootId: shoot.shootId,
+        gbEstado: { x: fx * 256, y: fy * 256, vx: 0, vy: 0, ax: 0, ay: 0, nome: "Trico" },
+        damage: dano,
+        pala_bunge: [rx, ry],
+        image: Types.BULLETS.TRICO1,
+        explode: Types.EXPLODE.TRICO1,
+        ss: shoot.ss,
+        canPlayerCollide: true,
+        no_sound: q > 2,
+      });
+      sh.tricoChama = true;
+      sh.thorAt = { x: fx, y: fy }; // explode na hora, no ponto
+      this.shoots[this.shoots_count] = sh;
+      this.shoots_count++;
+      this.shootPushData();
+    }
+  }
+
+  // --- SS do Mage (ONewMagePSSBullet [8] 0x48c180) ------------------------
+  // ANTES da explosao normal (0x48e090), todo mobile vivo com 0x42a780
+  // (distancia de (x, y - 10) ao impacto < campo 81 = 150), aliado ou nao,
+  // perde o escudo inteiro: o .gme mostra o escudo perdido como dano, zera
+  // o escudo (+0x238) e escreve "shield" no mobile.
+  mageSSEscudo(shoot) {
+    if (shoot._mageSSFeito || !shoot.a || shoot.isthor || shoot.type !== 2) return;
+    if (GBPhysics.nomeOriginalDe(shoot, Types) !== "Mage") return;
+    const self = this;
+    let bate = shoot.isComplete || shoot.groundCollide;
+    if (!bate)
+      self.game.room.forPlayers(function (account) {
+        const p = account.player;
+        if (!p || p.is_alive !== 1 || bate) return;
+        const mb = Types.MOBILES[p.mobile];
+        if (GBPhysics.acertaCorpo(shoot.a.x, shoot.a.y, p, GBPhysics.corpoDe(mb && mb.name))) bate = true;
+      });
+    if (!bate) return;
+    shoot._mageSSFeito = true;
+    const R = 150, ix = shoot.a.x, iy = shoot.a.y;
+    const sd = self.shoots_data[self.shoots_complete];
+    self.game.room.forPlayers(function (account) {
+      const p = account.player;
+      if (!p || p.is_alive !== 1) return;
+      if (Math.hypot(p.x - ix, p.y - 10 - iy) >= R) return;
+      const perdeu = p.shield || 0;
+      if (!perdeu) return;
+      p.shield = 0;
+      if (sd) sd.damages.push({ n: p.game_position, damage: perdeu, hp: p.hp, shield: 0 });
+    });
+  }
+
+  // --- SS do Lightning (OLightningPSSBullet [8] 0x485c90) -----------------
+  // O projetil NAO explode (o [8] nao chama 0x48e090). Para cada INIMIGO vivo
+  // com 0x42a780 (distancia de (x, y - 10) ao impacto < P = campo 79 = 120):
+  // choque 0x442a10 no topo do terreno da coluna dele (raio P = 120, dano
+  // c11 + c12 = 26 + 20) e explosao 0x435da0(Lightning, escala 1) ali = o
+  // relampago (bloco SS: 230, cratera [28, 20]). Sem inimigo perto, nada.
+  lightningSS(data) {
+    if (data.type !== 2 || data.isthor) return false;
+    if (GBPhysics.nomeOriginalDe(data, Types) !== "Lightning") return false;
+    const self = this;
+    const ix = data.a.x, iy = data.a.y;
+    const meuTime = data.account && data.account.player ? data.account.player.team : null;
+    const alvos = [];
+    self.game.room.forPlayers(function (account) {
+      const p = account.player;
+      if (!p || p.is_alive !== 1 || p.team === meuTime) return;
+      if (Math.hypot(p.x - ix, p.y - 10 - iy) < 120) alvos.push(p);
+    });
+    const cfg = (data.lightning && data.lightning[0]) || {};
+    const a0 = data.a;
+    alvos.forEach((p, i) => {
+      const x = Math.round(p.x);
+      let yc = 0;
+      while (yc < self.map.h && !self.map.IsPixel(x, yc)) yc++;
+      self.aplicaChoque(x, yc, 120, 26 + 20);
+      data.config = { ...cfg, stime: data.stime + data.time * 2, iD: i };
+      data.a = { x: x, y: yc };
+      self.addlightning(data);
+    });
+    data.a = a0;
+    return true;
+  }
+
+  // --- SS do Ice (OIcePSSBullet [8] 0x479340) -----------------------------
+  // Depois da explosao normal (0x48e090), cada mobile vivo com 0x42a780
+  // (distancia de (x, y - 10) ao impacto < campo 81 = 130) ganha +5 nos 4
+  // slots de vulnerabilidade (+0x444..+0x45c), ate 50 (0x5cf190). Dura a
+  // partida; o dano dos acertos seguintes sobe (GBPhysics.danoExplosao).
+  // --- SS do Dragon (ODragonPSSBullet) ----------------------------------
+  // O projetil nao explode nem fere (0x48e4e0 nao chama 0x43e040): na
+  // colisao ele chama o slot [8] 0x4702f0, que solta 5 ODragonBaby por
+  // 0x440350. Filhote i: angulo a = (45 - c11)*2 + i*c11 = 30, 60 ... 150
+  // (c11 = 30), nasce em (x + cos(a)*c12, y - sin(a)*c12) com c12 = 200 e voa
+  // em linha reta para o centro (angulo a + 180) a 2560/256 = 10 px por tick,
+  // sem aceleracao. Cada um carrega o bloco SS (0x421ed0 com CL=1, mobile
+  // 13): dano 160, cratera [35, 27].
+  dragonFilhotes(shoot) {
+    if (!shoot.a || shoot.dragonFilhote || shoot.type !== 2) return;
+    if (GBPhysics.nomeOriginalDe(shoot, Types) !== "Dragon") return;
+    const dano = GBPhysics.danoOriginal("Dragon", 2) || 160;
+    const cr = (GBPhysics.MOBILES.Dragon.cratera || [])[2] || [35, 27];
+    const ix = Math.trunc(shoot.a.x), iy = Math.trunc(shoot.a.y);
+    const t0 = shoot.stime + shoot.time * 2;
+    const c11 = 30, c12 = 200, V = 2560;
+    for (let i = 0; i < 5; i++) {
+      const a = (45 - c11) * 2 + i * c11;
+      const rad = (a * Math.PI) / 180;
+      const fx = ix + Math.trunc(Math.cos(rad) * c12);
+      const fy = iy - Math.trunc(Math.sin(rad) * c12);
+      const vx = Math.trunc(Math.cos(rad + Math.PI) * V);
+      const vy = Math.trunc(-Math.sin(rad + Math.PI) * V);
+      const sh = new Shoot({
+        x0: fx,
+        y0: fy,
+        ang: (a + 180) % 360,
+        power: 0,
+        type: shoot.type,
+        stime: t0,
+        account: shoot.account,
+        shootId: shoot.shootId,
+        gbEstado: { x: fx * 256, y: fy * 256, vx, vy, ax: 0, ay: 0, nome: "Dragon" },
+        damage: dano,
+        pala_bunge: [cr[0], cr[1]],
+        image: Types.BULLETS.DRAGON2_SS_ION,
+        explode: Types.EXPLODE.DRAGON2_2,
+        ss: shoot.ss,
+        canPlayerCollide: true,
+        no_sound: i > 0,
+      });
+      sh.dragonFilhote = true;
+      this.shoots[this.shoots_count] = sh;
+      this.shoots_count++;
+      this.shootPushData();
+    }
+  }
+
+  iceSSVuln(shoot) {
+    if (!shoot.a || shoot.isthor || shoot.type !== 2) return;
+    if (GBPhysics.nomeOriginalDe(shoot, Types) !== "Ice") return;
+    const R = 130;
+    const ix = shoot.a.x, iy = shoot.a.y;
+    this.game.room.forPlayers(function (account) {
+      const p = account.player;
+      if (!p || p.is_alive !== 1) return;
+      if (Math.hypot(p.x - ix, p.y - 10 - iy) >= R) return;
+      GBPhysics.somaVuln(p, [5, 5, 5, 5]);
+    });
+  }
+
   addlightning(data) {
     var self = this;
     if (data.is === "weatherLightning") self.choqueRelampago(data);
     var x = data.config.addx0 ? data.a.x + data.config.addx0 : data.a.x;
     var y = -1000;
+    // Lightning S2 (OSlashLightningBullet [6] 0x49e5a0): os dois raios descem
+    // em diagonal de 45 graus passando pelo impacto (coluna x - y + t e
+    // x + y - t, linha t a partir do topo) e caem no primeiro pixel de
+    // terreno da diagonal. O projetil nao explode (nao chama 0x43e040).
+    if (
+      data.type === 1 && data.config.addx0 && data.is !== "weatherLightning" &&
+      GBPhysics.nomeOriginalDe(data, Types) === "Lightning"
+    )
+    {
+      // primeiro ponto da diagonal dentro do mapa (o laco do .gme pula as
+      // colunas fora da largura e comeca na linha 0)
+      const lado = Math.sign(data.config.addx0);
+      const folga = lado < 0 ? data.a.x : self.map.w - 1 - data.a.x;
+      y = Math.max(0, Math.trunc(data.a.y - folga));
+      x = data.a.x + lado * (data.a.y - y);
+    }
     self.game.Lightning.angle =
       (-Math.atan2(data.a.y - y, data.a.x - x) * 180) / Math.PI;
     if (self.game.Lightning.angle < 0) self.game.Lightning.angle += 360;
@@ -2245,6 +2493,7 @@ jumps:[],
 
   adddigger(data) {
     let self = this;
+    data.a0 = { x: data.a.x, y: data.a.y }; // pixel do contato (original)
     data.a = data.getPosAtTime(data.time + 5);
     let shootConfig = {
       x0: data.a.x,
@@ -2264,6 +2513,25 @@ jumps:[],
       if (v && typeof shootConfig.damage === "number") shootConfig.damage = v;
     }
     if ((shootConfig.power = "parent")) shootConfig.power = data.power;
+    // Nak S2 do original (OQuakeBullet [5] 0x491b00 / [6] 0x4928d0): ao tocar o
+    // terreno entra no modo "special" no pixel do contato com vel.y / 2 e segue
+    // DENTRO da terra; cada tick troca a aceleracao (gravidade/vento) por
+    // vel.y -= 0xc400 / 100 (501), curvando para cima, e explode ao sair para
+    // o ar (ou o mapa). Antes: o DragonBound espelhava o angulo e invertia o peso.
+    if (data.gbFlight && data.gbFlight.pts && data.gbFlight.pts.length) {
+      const pts = data.gbFlight.pts;
+      const k = Math.max(0, Math.min(pts.length - 1, Math.ceil(data.time / 24)));
+      const c = { x: Math.round(data.a0 ? data.a0.x : data.a.x), y: Math.round(data.a0 ? data.a0.y : data.a.y) };
+      shootConfig.x0 = c.x;
+      shootConfig.y0 = c.y;
+      shootConfig.gbEstado = {
+        x: c.x * 256, y: c.y * 256,
+        vx: pts[k].vx, vy: Math.trunc(pts[k].vy / 2),
+        ax: 0, ay: -501, nome: GBPhysics.nomeOriginalDe(data, Types) || "Nak",
+      };
+      const cr = (GBPhysics.MOBILES.Nak.cratera || [])[data.type];
+      if (cr && cr[1] > 0) shootConfig.pala_bunge = [cr[0], cr[1]];
+    }
     self.shoots[self.shoots_count] = new Shoot(shootConfig);
     self.shoots_count++;
     self.shootPushData();

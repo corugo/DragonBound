@@ -177,8 +177,9 @@ function acertaCorpo(px, py, pl, corpo) {
 //    do DragonBound (Player.disHpShield) e continua valendo.
 //  - Defesa -20% quando o alvo tem a flag +0x4ac: ligada pelo tratador de
 //    pacotes 0x4d84d0 (provavelmente um item); origem nao identificada.
-//  - Vulnerabilidades acumuladas do alvo (+0x444..+0x45c, ate 50%): somadas a
-//    partir de um vetor que so alguns tiros passam ao 0x464ab0; nao portado.
+//  - Vulnerabilidades acumuladas do alvo (+0x444..+0x45c, ate 50%): o efeito
+//    no dano e o acumulo do SS do Ice (world.iceSSVuln) estao portados
+//    (pl.vulnGB); o vetor param_6 que outros tiros passam ao 0x464ab0 nao.
 // Portado: ajuste de +-4 pontos na defesa pelo tipo do mobile atingido
 // (campo 35, bits 8/4/2) contra o tipo do tiro (campo 10 do bloco, bits 4/2/1).
 function danoExplosao(base, ix, iy, cratera, pl, corpo, tiroBits) {
@@ -202,7 +203,21 @@ function danoExplosao(base, ix, iy, cratera, pl, corpo, tiroBits) {
   if (vt & 4) { if (tb & 4) def -= 4; if (tb & 2) def += 4; }
   if (vt & 2) { if (tb & 4) def += 4; if (tb & 1) def -= 4; }
   dm = Math.trunc((dm * def) / 100);
+  // Vulnerabilidade acumulada (0x464ab0, depois da defesa): para cada bit do
+  // tipo do tiro (8/4/2/1 -> slots +0x444/+0x44c/+0x454/+0x45c do alvo),
+  // dano = (100 + vuln) * dano / 100. pl.vulnGB = {8,4,2,1}: o SS do Ice soma +5
+  // nos 4 e o S2 do Ice +5 no bit 2 de quem ele fere (vetor de 0x4785d0), ate 50.
+  const vuln = pl.vulnGB || null;
+  if (vuln) for (const bit of [8, 4, 2, 1]) if (tb & bit && vuln[bit] > 0) dm = Math.trunc(((100 + vuln[bit]) * dm) / 100);
   return dm > 0 ? dm : 0;
+}
+// 0x464ab0 (param_6): soma o vetor [bit8, bit4, bit2, bit1] nas vulnerabilidades
+// do alvo, cada uma travada em 50 (0x5cf190).
+function somaVuln(pl, vet) {
+  if (!pl.vulnGB) pl.vulnGB = { 8: 0, 4: 0, 2: 0, 1: 0 };
+  [8, 4, 2, 1].forEach((bit, k) => {
+    pl.vulnGB[bit] = Math.min(50, (pl.vulnGB[bit] || 0) + (vet[k] || 0));
+  });
 }
 // Thor do original: nivel pelos limiares 0x5cf1fc (0x4a1530: nivel N quando
 // o XP passa de 0/300/900/1800/3200/6000) e dano do raio por nivel (tabela
@@ -657,6 +672,7 @@ module.exports = {
   desvioInclinacao,
   acertaCorpo,
   danoExplosao,
+  somaVuln,
   danoOriginal,
   nomeOriginalDe,
   intervalosAtras,
@@ -689,6 +705,14 @@ module.exports = {
   ARMOR_SS_CHANGE_MS: (ARMOR_SS.tick - 1) * SRV_TICKS * 2,
   ARMOR_SS_ESTAGIO2_T: (ARMOR_SS.tick + ARMOR_SS.pausa - 1) * SRV_TICKS,
   // cratera [rx, ry] do 2o estagio: A * 120%, raio y = A/2, raio x = (A/2)*B/100
+  // SS do Boomer (OBoomerPSSBullet [6] 0x459c10): no 36o tick toca "change"
+  // (bullet6p.epa: 10 quadros, SEM parar) e, ao acabar, "cnormal" com dano x
+  // campo 81 (200%) e A x campo 82 (120%) do bloco SS (385, A 46, B 120).
+  BOOMER_SS_ESTAGIO2_T: (DOURADO_TICK + 10 - 1) * SRV_TICKS,
+  BOOMER_SS_CRATERA2: (() => {
+    const A = Math.trunc((46 * 120) / 100);
+    return [Math.trunc(((A / 2) * 120) / 100), Math.trunc(A / 2)];
+  })(),
   ARMOR_SS_CRATERA2: (() => {
     const A = Math.trunc((ARMOR_SS.A * ARMOR_SS.cratera) / 100);
     return [Math.trunc(((A / 2) * ARMOR_SS.B) / 100), Math.trunc(A / 2)];

@@ -1078,7 +1078,7 @@ Types.WEATHERS.active = [
 // ];
 Types.MOBILES = [
   {
-    delay: 510,
+    delay: 525, // characterdata (gme); era 510
     name: "Armor",
     file: "armor",
     player_x: 17,
@@ -1099,7 +1099,7 @@ Types.MOBILES = [
       ],
       [
         {
-          delay: 430,
+          delay: 470, // characterdata (gme); era 430
           addtime: 0,
           damage: 140,
           pala_bunge: [34, 24],
@@ -1329,7 +1329,7 @@ Types.MOBILES = [
     //{"a":62.5,"b":0.69,"name":"Aduka","max":170,"min":110,"mobilename":"aduka","aim":[[130,40],[130,40],[130,40]]}
   },
   {
-    delay: 500,
+    delay: 480, // characterdata (gme); era 500
     name: "Lightning",
     file: "lightning",
     player_x: 3,
@@ -1340,7 +1340,7 @@ Types.MOBILES = [
     shoots: [
       [
         {
-          delay: 200,
+          delay: 250, // characterdata (gme); era 200
           addtime: 0,
           damage: 150,
           pala_bunge: [null, null],
@@ -1362,7 +1362,7 @@ Types.MOBILES = [
       ],
       [
         {
-          delay: 350,
+          delay: 300, // characterdata (gme); era 350
           addtime: 0,
           damage: 150,
           pala_bunge: [null, null],
@@ -1393,7 +1393,7 @@ Types.MOBILES = [
       ],
       [
         {
-          delay: 800,
+          delay: 750, // characterdata (gme); era 800
           addtime: 1000,
           damage: null,
           pala_bunge: [null, null],
@@ -1956,11 +1956,25 @@ Types.MOBILES = [
           weight: 398,
           friccion: 0,
           addAtEnd: ["ion"],
-          ion: [
+          ion: [ // gme: 3 espadas (bloco S1), convergem no impacto
             {
-              addtime: 400,
-              damage: 250,
-              pala_bunge: [38, 41],
+              addtime: 200,
+              damage: 0, // gme: GBPhysics (addion)
+              pala_bunge: [24, 20],
+              image: Types.BULLETS.KNIGHTION,
+              explode: Types.EXPLODE.KNIGHT,
+            },
+            {
+              addtime: 200,
+              damage: 0, // gme: GBPhysics (addion)
+              pala_bunge: [24, 20],
+              image: Types.BULLETS.KNIGHTION,
+              explode: Types.EXPLODE.KNIGHT,
+            },
+            {
+              addtime: 200,
+              damage: 0, // gme: GBPhysics (addion)
+              pala_bunge: [24, 20],
               image: Types.BULLETS.KNIGHTION,
               explode: Types.EXPLODE.KNIGHT,
             },
@@ -1970,7 +1984,7 @@ Types.MOBILES = [
       [
         {
           delay: 400,
-          addtime: 0,
+          addtime: 200,
           damage: null,
           pala_bunge: [null, null],
           image: Types.BULLETS.KNIGHT2,
@@ -1978,30 +1992,41 @@ Types.MOBILES = [
           weight: 398,
           friction: 0,
           addAtEnd: ["ion"],
-          ion: [
+          ion: [ // gme: 5 espadas (bloco S2), convergem no impacto
             {
-              addtime: 300,
-              damage: 250,
-              pala_bunge: [38, 41],
+              addtime: 120,
+              damage: 0, // gme: GBPhysics (addion)
+              pala_bunge: [24, 20],
               image: Types.BULLETS.KNIGHTION,
               explode: Types.EXPLODE.KNIGHT,
-              addToObX: [25, -25],
             },
             {
-              addtime: 300,
-              damage: 250,
-              pala_bunge: [38, 41],
+              addtime: 120,
+              damage: 0, // gme: GBPhysics (addion)
+              pala_bunge: [24, 20],
               image: Types.BULLETS.KNIGHTION,
               explode: Types.EXPLODE.KNIGHT,
-              addToObX: [25, -25],
             },
             {
-              addtime: 300,
-              damage: 250,
-              pala_bunge: [38, 41],
+              addtime: 120,
+              damage: 0, // gme: GBPhysics (addion)
+              pala_bunge: [24, 20],
               image: Types.BULLETS.KNIGHTION,
               explode: Types.EXPLODE.KNIGHT,
-              addToObX: [25, -25],
+            },
+            {
+              addtime: 120,
+              damage: 0, // gme: GBPhysics (addion)
+              pala_bunge: [24, 20],
+              image: Types.BULLETS.KNIGHTION,
+              explode: Types.EXPLODE.KNIGHT,
+            },
+            {
+              addtime: 120,
+              damage: 0, // gme: GBPhysics (addion)
+              pala_bunge: [24, 20],
+              image: Types.BULLETS.KNIGHTION,
+              explode: Types.EXPLODE.KNIGHT,
             },
           ],
         },
@@ -2009,7 +2034,7 @@ Types.MOBILES = [
       [
         {
           delay: 840,
-          addtime: 0,
+          addtime: 120,
           damage: null,
           pala_bunge: [null, null],
           image: Types.BULLETS.ASATESS,
@@ -2018,54 +2043,62 @@ Types.MOBILES = [
           friction: 0,
           addAtEnd: ["ion"],
           ss: true,
-          ion: [
+          ion: [ // gme: leque de 8 espadas (bloco SS), fecham no impacto
             {
-              addtime: 200,
-              damage: 175,
-              pala_bunge: [38, 41],
+              addtime: 75,
+              damage: 0, // gme: GBPhysics (addion)
+              pala_bunge: [24, 20],
               image: Types.BULLETS.KNIGHTION,
               explode: Types.EXPLODE.KNIGHT,
-              addToX: -20,
             },
             {
-              addtime: 200,
-              damage: 75,
-              pala_bunge: [38, 41],
+              addtime: 75,
+              damage: 0, // gme: GBPhysics (addion)
+              pala_bunge: [24, 20],
               image: Types.BULLETS.KNIGHTION,
               explode: Types.EXPLODE.KNIGHT,
-              addToX: 40,
             },
             {
-              addtime: 200,
-              damage: 75,
-              pala_bunge: [38, 41],
+              addtime: 75,
+              damage: 0, // gme: GBPhysics (addion)
+              pala_bunge: [24, 20],
               image: Types.BULLETS.KNIGHTION,
               explode: Types.EXPLODE.KNIGHT,
-              addToX: -20,
             },
             {
-              addtime: 200,
-              damage: 75,
-              pala_bunge: [38, 41],
+              addtime: 75,
+              damage: 0, // gme: GBPhysics (addion)
+              pala_bunge: [24, 20],
               image: Types.BULLETS.KNIGHTION,
               explode: Types.EXPLODE.KNIGHT,
-              addToX: 20,
             },
             {
-              addtime: 200,
-              damage: 75,
-              pala_bunge: [38, 41],
+              addtime: 75,
+              damage: 0, // gme: GBPhysics (addion)
+              pala_bunge: [24, 20],
               image: Types.BULLETS.KNIGHTION,
               explode: Types.EXPLODE.KNIGHT,
-              addToX: 20,
             },
             {
-              addtime: 200,
-              damage: 75,
-              pala_bunge: [38, 41],
+              addtime: 75,
+              damage: 0, // gme: GBPhysics (addion)
+              pala_bunge: [24, 20],
               image: Types.BULLETS.KNIGHTION,
               explode: Types.EXPLODE.KNIGHT,
-              addToX: 0,
+            },
+            {
+              addtime: 75,
+              damage: 0, // gme: GBPhysics (addion)
+              pala_bunge: [24, 20],
+              image: Types.BULLETS.KNIGHTION,
+              explode: Types.EXPLODE.KNIGHT,
+            },
+            {
+              addtime: 75,
+              damage: 0, // gme: GBPhysics (addion)
+              pala_bunge: [24, 20],
+              image: Types.BULLETS.KNIGHTION,
+              explode: Types.EXPLODE.KNIGHT,
             },
           ],
         },
@@ -2401,7 +2434,7 @@ Types.MOBILES = [
     ],
   },
   {
-    delay: 520,
+    delay: 510, // characterdata (gme); era 520
     name: "Nak",
     file: "nak",
     player_x: -5,
@@ -2557,7 +2590,7 @@ Types.MOBILES = [
     //{"a":83,"b":0.87,"name":"Trico","max":60,"min":10,"mobilename":"dino","aim":[[58,50],[58,50],[58,50]]}
   },
   {
-    delay: 500,
+    delay: 490, // characterdata (gme); era 500
     name: "Mage",
     file: "mage",
     player_x: 4,
@@ -3108,7 +3141,7 @@ Types.MOBILES = [
       ],
       [
         {
-          delay: 800,
+          delay: 840, // characterdata (gme); era 800
           addtime: 0,
           damage: null,
           pala_bunge: [null, null],
@@ -3248,7 +3281,7 @@ Types.MOBILES = [
       ],
       [
         {
-          delay: 400,
+          delay: 440, // characterdata (gme); era 400
           addtime: 0,
           damage: 240,
           pala_bunge: [0],
@@ -3353,7 +3386,7 @@ Types.MOBILES = [
     shoots: [
       [
         {
-          delay: 250,
+          delay: 270, // characterdata (gme); era 250
           addtime: 0,
           damage: 140,
           pala_bunge: [null, null],
@@ -3376,7 +3409,7 @@ Types.MOBILES = [
       ],
       [
         {
-          delay: 400,
+          delay: 270, // characterdata (gme); era 400
           addtime: 0,
           damage: 140,
           pala_bunge: [null, null],
@@ -3399,7 +3432,7 @@ Types.MOBILES = [
       ],
       [
         {
-          delay: 800,
+          delay: 750, // characterdata (gme); era 800
           addtime: 0,
           damage: 140,
           pala_bunge: [null, null],
@@ -3437,7 +3470,7 @@ Types.MOBILES = [
     ],
   },
   {
-    delay: 615,
+    delay: 520, // characterdata (gme); era 615
     name: "Kalsiddon",
     file: "kals",
     player_x: -2,
@@ -3446,7 +3479,7 @@ Types.MOBILES = [
     shoots: [
       [
         {
-          delay: 150,
+          delay: 230, // characterdata (gme); era 150
           addtime: 0,
           damage: null,
           pala_bunge: [null, null],
@@ -3532,7 +3565,7 @@ Types.MOBILES = [
       ],
       [
         {
-          delay: 360,
+          delay: 410, // characterdata (gme); era 360
           addtime: 0,
           damage: null,
           pala_bunge: [null, null],
@@ -3675,7 +3708,7 @@ Types.MOBILES = [
       ],
       [
         {
-          delay: 700,
+          delay: 800, // characterdata (gme); era 700
           addtime: 0,
           damage: null,
           pala_bunge: [null, null],

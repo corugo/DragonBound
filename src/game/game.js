@@ -219,6 +219,8 @@ module.exports = class Game {
         player.view_replay = [];
         player.awaiting_revive = false;
         player.pending_death = false;
+        // Vulnerabilidade do .gme (+0x444..+0x45c do mobile, SS do Ice): da partida.
+        player.vulnGB = { 8: 0, 4: 0, 2: 0, 1: 0 };
         player.revive_x = null;
         player.revive_y = null;
         player.revive_turn = null;
