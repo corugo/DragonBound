@@ -866,7 +866,7 @@ jumps:[],
                         shdm = player.shield - dm;
                         if (shdm === 0) {
                           player.setShield(0);
-                          if (shoot.image === Types.BULLETS.JD2) {
+                          if (shoot.teleport && shoot.image === Types.BULLETS.JD2) {
                             self.shoots_data[self.shoots_complete].damages.push(
                               {
                                 n: player.game_position,
@@ -889,7 +889,7 @@ jumps:[],
                         } else if (shdm < 0) {
                           player.setShield(0);
                           player.disHpShield(Math.floor(Math.abs(shdm)), 0);
-                          if (shoot.image === Types.BULLETS.JD2) {
+                          if (shoot.teleport && shoot.image === Types.BULLETS.JD2) {
                             self.shoots_data[self.shoots_complete].damages.push(
                               {
                                 n: player.game_position,
@@ -911,7 +911,7 @@ jumps:[],
                           }
                         } else {
                           player.setShield(Math.floor(Math.abs(shdm)));
-                          if (shoot.image === Types.BULLETS.JD2) {
+                          if (shoot.teleport && shoot.image === Types.BULLETS.JD2) {
                             self.shoots_data[self.shoots_complete].damages.push(
                               {
                                 n: player.game_position,
@@ -1231,6 +1231,7 @@ jumps:[],
               self.addAtEnd(shoot);
               self.addAtTime(shoot);
               if (!shoot.isthor) self.choqueEletrico(shoot);
+              if (!shoot.isthor) self.cristalJD(shoot);
             }
             // Tiro que saiu da tela (fundo/laterais) some sem invocar nada:
             // nem o raio do Thor nem o raio do clima.
@@ -2091,6 +2092,111 @@ jumps:[],
     const c = tab && tab[shoot.type];
     if (!c || !shoot.a) return;
     this.aplicaChoque(Math.round(shoot.a.x), Math.round(shoot.a.y), c[0], c[1] + c[2]);
+  }
+
+  // Cristal do J.D (.gme): o S2 (OCrystalBullet, 0x43ec60 -> OCrystal) e o SS
+  // (OPSSCrystalBullet, 0x43ef20 -> OPSSCrystal) deixam no impacto um cristal
+  // que age 1x por quadro (48 ms) em todo mobile vivo a menos de R px
+  // (R = campo 11 do bloco: S2 60, SS 120) com |dx| >= 3:
+  //  - move como o andar (S2 PUXA para o cristal, SS EMPURRA para longe):
+  //    incl relativa ao sentido do movimento; se incl <= 80,
+  //    acc += 200 - 3*incl e, passando de 100, x += acc/100 (resto fica).
+  //    S2 (0x46aa90) nao olha parede; SS (0x48efb0) nao sobe parede de mais
+  //    de 30 px nem desce mais de 20 (nao derruba de penhasco).
+  //  - SS: dano por quadro = campo 12 (15) x defesa%/100 (+-4 de afinidade),
+  //    mesmo sem puxar.
+  // Para no 1o quadro em que ninguem foi puxado, ou depois de 19 (S2) / 21 (SS).
+  cristalJD(shoot) {
+    const self = this;
+    if (!shoot.a || shoot.isthor) return;
+    if (GBPhysics.nomeOriginalDe(shoot, Types) !== "J.D") return;
+    if (shoot.type !== 1 && shoot.type !== 2) return;
+    const ss = shoot.type === 2;
+    const R = ss ? 120 : 60, quadros = ss ? 21 : 19, danoQ = ss ? 15 : 0;
+    const cx = Math.round(shoot.a.x), cy = Math.round(shoot.a.y);
+    const m = self.map;
+    const alvos = [];
+    self.game.room.forPlayers(function (account) {
+      const p = account.player;
+      if (!p || p.is_alive !== 1) return;
+      const mob = Types.MOBILES[p.mobile];
+      const corpo = GBPhysics.corpoDe(mob && mob.name);
+      let def = corpo.defesa;
+      const vt = corpo.tipo || 0, tb = GBPhysics.tipoTiroDe("J.D", shoot.type);
+      if (vt & 8) { if (tb & 2) def -= 4; if (tb & 1) def += 4; }
+      if (vt & 4) { if (tb & 4) def -= 4; if (tb & 2) def += 4; }
+      if (vt & 2) { if (tb & 4) def += 4; if (tb & 1) def -= 4; }
+      alvos.push({ p, H: corpo.H || 24, W: corpo.W || 28, acc: 0, dano: 0, mexeu: false, def });
+    });
+    const chaoEm = (x, y, H) => {
+      const y0 = y - (H >> 1);
+      let r;
+      if (!m.IsPixel(x, y0)) r = m.GetUnder(x, y0);
+      else if (!m.IsPixel(x, y - H)) return y0;
+      else if (!m.IsPixel(x, y + 1)) r = m.GetUnder(x, y + 1);
+      else return y;
+      return r === undefined || r === 0 ? null : r;
+    };
+    for (let q = 0; q < quadros; q++) {
+      let algum = false;
+      for (const a of alvos) {
+        const p = a.p;
+        if (p.is_alive !== 1) continue;
+        const dx = cx - p.x, dy = cy - p.y;
+        if (Math.trunc(Math.sqrt(dx * dx + dy * dy)) >= R || Math.abs(dx) < 3) continue;
+        if (danoQ) a.dano += Math.trunc((danoQ * a.def) / 100);
+        // S2 puxa para o cristal; SS empurra para longe (no 0x48efb0 os itens
+        // e o mobile andam no sentido oposto ao cristal).
+        const dir = (dx > 0 ? 1 : -1) * (ss ? -1 : 1);
+        const body = m.GetAngle(p.x, p.y, a.W, a.H);
+        const incl = dir === 1 ? -body : body;
+        if (incl > 80) continue;
+        algum = true;
+        a.acc += 200 - 3 * incl;
+        if (a.acc <= 100) continue;
+        const passo = Math.trunc(a.acc / 100);
+        a.acc %= 100;
+        const nx = p.x + dir * passo;
+        if (nx < 0 || nx >= m.w) continue;
+        if (ss) {
+          // 0x48f722..: borda do lado do empurrao, 30 px acima do pe, tem que
+          // estar livre (nao sobe parede); depois do passo, se o chao ficou
+          // mais de 20 px abaixo (ou sumiu), desfaz: nao derruba de penhasco.
+          if (m.IsPixel(p.x + dir * (a.W >> 1), p.y - 30)) continue;
+          const g = chaoEm(nx, p.y, a.H);
+          if (g === null || g > p.y + 20) continue;
+          p.x = nx;
+          p.y = g;
+          a.mexeu = true;
+          continue;
+        }
+        p.x = nx;
+        const g = chaoEm(p.x, p.y, a.H);
+        if (g === null) { p.y = m.h + 100; } else p.y = g;
+        a.mexeu = true;
+      }
+      if (!algum) break;
+    }
+    const sd = self.shoots_data[self.shoots_complete];
+    for (const a of alvos) {
+      const p = a.p;
+      if (!a.mexeu && !a.dano) continue;
+      if (a.dano) p.disHpShield(a.dano, 0);
+      if (p.move) p.move();
+      // so puxado (S2): sem hp, para o cliente nao mostrar um "0" de dano
+      if (sd)
+        sd.damages.push(
+          a.dano
+            ? { n: p.game_position, damage: a.dano, hp: p.hp, shield: p.shield, movex: p.x, movey: p.y }
+            : { n: p.game_position, movex: p.x, movey: p.y }
+        );
+      const caiu = p.y > m.h;
+      if ((caiu || p.hp <= 0) && !p.pending_death && self.bonos) {
+        p.pending_death = true;
+        if (caiu) { p.is_alive = 0; p.setAlive(0); }
+        self.bonos.kills.push([p.game_position, !caiu, false]);
+      }
+    }
   }
 
   addlightning(data) {

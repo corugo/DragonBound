@@ -1684,7 +1684,7 @@ Types.MOBILES = [
     //{"a":88,"b":0.74,"name":"BigFoot","max":45,"min":20,"mobilename":"bigfoot","aim":[[58,50],[58,50],[58,50]]}
   },
   {
-    delay: 520,
+    delay: 490, // characterdata campo 28; era 520,
     name: "J.D",
     file: "jd",
     player_x: 11,
@@ -1707,7 +1707,7 @@ Types.MOBILES = [
       ],
       [
         {
-          delay: 400,
+          delay: 330, // characterdata campo 31; era 400
           addtime: 0,
           damage: 250,
           pala_bunge: [59, 40],
@@ -1715,21 +1715,22 @@ Types.MOBILES = [
           explode: Types.EXPLODE.JD2,
           weight: 387,
           friccion: 0,
-          teleport: true,
+          // OCrystalBullet: ao bater cria o cristal que PUXA (world.cristalJD);
+          // o "teleport" do DragonBound saiu.
         },
       ],
       [
         {
           delay: 800,
           addtime: 0,
-          damage: 400,
-          pala_bunge: [63, 47],
+          // OPSSCrystalBullet: nao fere nem cava; o dano vem do cristal
+          damage: null,
+          pala_bunge: [0, 0],
           image: Types.BULLETS.JDSS,
           explode: Types.EXPLODE.JDSS,
           weight: 387,
           friccion: 0,
           ss: true,
-          teleport: true,
         },
       ],
     ],
