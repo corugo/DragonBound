@@ -2650,7 +2650,7 @@ Types.MOBILES = [
       ],
       [
         {
-          delay: 480,
+          delay: 400, // characterdata campo 31 (S2); era 480
           addtime: 0,
           damage: 140,
           pala_bunge: [48, 27],

@@ -589,6 +589,7 @@ Messages.revived = Message.extend({
     init: function (account, room) {
         this.player = account.player;
         this.room = room || (account.room ? account.room : null);
+        this._drop = account.player.revive_drop ? account.player.revive_drop.slice() : null;
     },
     serialize: function () {
         var rev = [
@@ -601,6 +602,8 @@ Messages.revived = Message.extend({
                 this.player.delay
             ]
         ];
+        // queda do ceu: [x do drop, forca do vento, angulo do vento (cliente)]
+        if (this._drop) rev[1].push(this._drop[0], this._drop[1], this._drop[2]);
         if (!this._recorded && this.room) {
             this._recorded = true;
             var comTempo = rev.slice();

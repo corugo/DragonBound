@@ -300,71 +300,125 @@ module.exports = class Bot {
     // ===== Movimentação da IA (andar antes de atirar) =====
     // Constantes ajustáveis:
     _walkConfig() {
+        var and = Bot.andarDoMobile(this.player && this.player.mobile);
         return {
             MOBILE_W: 36,        // largura do carrinho
             HALF_MOBILE: 18,     // meio carrinho
             SEPARATION: 54,      // distância mínima de separação entre unidades (3x meio carrinho)
-            WALK_BUDGET: 170,    // quanto pode andar por rodada (px)
+            // quanto anda por rodada (px): o medidor do mobile no plano anda
+            // 1,5px por quadro ((75 - 0) * 2 / 100), igual ao jogador
+            WALK_BUDGET: Math.floor(and[2] * 1.5),
             MAP_MARGIN: 45,      // margem de borda no andar normal (não cair da ponta)
             RAMP_EDGE: 12,       // margem menor SÓ ao subir a rampa (chegar bem na quina)
-            MAX_STEP: 22,        // degrau vertical máximo por px ao andar normal
-            RAMP_CLIMB_STEP: 70, // degrau permitido ao SUBIR a rampa (bem íngreme, como o player sobe)
-            FALL: 120,           // quanto pode DESCER por px (cair pra rampa seguinte / dip)
+            FALL: 120,           // queda máxima que a IA aceita (não pula em buraco fundo)
             RAMP_TRIGGER: 500   // distância da ponta em que o bot já começa a rumar pra rampa
         };
     }
 
-    // Um passo de 1px na direcao dir. Devolve false quando trava (parede,
-    // borda do mapa ou sem chao na janela).
-    _stepPixel(dir, step, margin) {
+    // Um passo de 1px na direcao dir com a regra do jogador (cliente
+    // Player2.Walk = andar do .gme 0x466230): so' mexe no x; o y (subir
+    // degrau ate' meio corpo por quadro, cair) fica com o quadro de queda. A IA
+    // ainda recusa o passo que a jogaria no vazio ou numa queda > cfg.FALL.
+    _stepPixel(dir, margin) {
         var self = this;
         var cfg = self._walkConfig();
         var map = self.room.game.map;
+        // margem da borda: so' barra o passo PARA FORA (voltar do canto pode)
         var nx = self.player.x + dir;
-        if (nx < margin || nx > map.w - margin) return false;   // nao sair pela borda
-        // Janela assimetrica: subida limitada a "step" (parede bloqueia), mas descida
-        // permitida bem mais (o carrinho cai/desce a rampa seguinte).
-        var ny = map.GetUnder(nx, self.player.y - step, step + cfg.FALL);
-        if (typeof ny === "undefined") return false;             // sem chao na janela
-        if (self.player.y - ny > step) return false;             // SUBIDA ingreme = parede
-        self.player.x = nx;
-        self.player.y = ny;
+        if ((dir < 0 && nx < margin) || (dir > 0 && nx > map.w - margin)) return false;
+        var r = Bot.gbWalkStep(map, self.player.x, self.player.y, dir);
+        if (!r) return false;
+        var chao = Bot.gbChao(map, r.x, r.y, Bot.andarDoMobile(self.player.mobile)[1]);
+        if (chao === null || chao - r.y > cfg.FALL) return false;
+        self.player.x = r.x;
+        self.player.y = r.y;
         return true;
     }
 
-    // Anda pelo terreno em direcao a targetX, limitado por budget, respeitando
-    // inclinacao e borda do mapa. ASSINCRONO: avanca poucos px por vez com
-    // intervalo real entre os envios, para o cliente ANIMAR o trajeto seguindo
-    // o relevo. Enviando tudo de uma vez o sprite apenas desliza em linha reta
-    // ate o destino (parecia teleporte). O ritmo copia o de um humano: o
-    // cliente interpola a WALK_SPEED = 50px/s, entao 6px a cada 120ms bate
-    // exatamente com a velocidade de caminhada do jogo.
-    walkToAsync(targetX, budget, maxStep, edgeMargin, done) {
+    // Anda ate targetX como o JOGADOR anda (cliente GBWalkFrame/Player2.Walk/
+    // GBFallFrame = OCharacter 0x466230 + 0x463c70), um quadro a cada 48ms:
+    //  - so' anda se a inclinacao (bico pra cima positivo) for menor que a
+    //    subida do mobile e a frente estiver livre a 30px de altura;
+    //  - gasta 1 do medidor e avanca ((75 - inclinacao) * 2 + resto) / 100 px;
+    //  - cair de degrau/buraco e' a queda com gravidade, quadro a quadro.
+    // A posicao vai pro cliente a cada quadro, entao o mobile percorre o
+    // relevo (sobe, desce, inclina) em vez de deslizar em linha reta.
+    // budget = teto em px; o medidor (self._walkSteps) vale pra rodada inteira.
+    walkToAsync(targetX, budget, edgeMargin, done) {
         var self = this;
         var finish = function (n) { if (typeof done === "function") done(n); };
         if (!self.room || !self.room.game || !self.room.game.map) return finish(0);
         var cfg = self._walkConfig();
-        var step = typeof maxStep === "number" ? maxStep : cfg.MAX_STEP;
+        var map = self.room.game.map;
+        var and = Bot.andarDoMobile(self.player.mobile); // [W, H, medidor, subida]
         var margin = typeof edgeMargin === "number" ? edgeMargin : cfg.MAP_MARGIN;
         var dir = targetX > self.player.x ? 1 : -1;
         // Vira o carrinho para a DIRECAO do movimento enquanto anda.
         self.player.look = dir > 0 ? 1 : 0;
-        var moved = 0;
+        if (typeof self._walkSteps !== "number") self._walkSteps = 0;
+        self.player.body = map.GetAngle(self.player.x, self.player.y, and[0], and[1]);
+        var moved = 0, acc = 0, v = 0, andando = true;
+        var lastX = self.player.x, lastY = self.player.y;
+        var t0 = Date.now(), feitos = 0;
+        var quadro = function () {
+            var p = self.player;
+            if (andando) {
+                var incl = dir > 0 ? -(p.body || 0) : (p.body || 0);
+                var ex = p.x + (dir > 0 ? (and[0] >> 1) : -(and[0] >> 1));
+                if (self._walkSteps >= and[2] || !(incl < and[3]) || map.IsPixel(ex, p.y - 30)) {
+                    andando = false;
+                } else {
+                    self._walkSteps++;
+                    acc += (75 - incl) * 2;
+                    var n = Math.floor(acc / 100);
+                    acc %= 100;
+                    for (var k = 0; k < n; k++) {
+                        if (moved >= budget || Math.abs(p.x - targetX) <= 1 || !self._stepPixel(dir, margin)) {
+                            andando = false;
+                            break;
+                        }
+                        moved++;
+                        p.body = map.GetAngle(p.x, p.y, and[0], and[1]);
+                    }
+                    if (Math.abs(p.x - targetX) <= 1 || moved >= budget) andando = false;
+                }
+            }
+            // quadro de queda (GBFallFrame): roda junto com o andar, como no cliente
+            var chao = Bot.gbChao(map, p.x, p.y, and[1]);
+            if (chao === null) chao = Infinity;
+            if (p.y + v < chao) {
+                v++;
+                p.y += v;
+                if (p.y > map.h) return "morreu";
+                return true;
+            }
+            if (v >= 5) { p.y = chao - v; v = 1; return true; } // quique
+            v = 0;
+            if (p.y !== chao) p.y = chao;
+            p.body = map.GetAngle(p.x, p.y, and[0], and[1]);
+            if (andando) return true;
+            // parou ainda enterrado (degrau > meio corpo): termina de subir
+            var c2 = Bot.gbChao(map, p.x, p.y, and[1]);
+            return c2 !== null && c2 < p.y;
+        };
         var tick = function () {
             // A partida pode ter acabado (ou o bot morrido) no meio do trajeto.
             if (!self.room || !self.room.game || self.player.is_alive !== 1)
                 return finish(moved);
-            var sub = 0;
-            var travou = false;
-            while (sub < Bot.WALK_STEP_PX && moved < budget) {
-                if (!self._stepPixel(dir, step, margin)) { travou = true; break; }
-                moved++;
-                sub++;
-                if (Math.abs(self.player.x - targetX) <= 1) { travou = true; break; }
+            var due = Math.floor((Date.now() - t0) / Bot.GB_FALL_FRAME_MS) + 1;
+            var r = true;
+            for (; feitos < due && r === true; feitos++) r = quadro();
+            if (self.player.x !== lastX || self.player.y !== lastY) {
+                lastX = self.player.x; lastY = self.player.y;
+                self.broadcastMove();
             }
-            if (sub > 0) self.broadcastMove();
-            if (travou || moved >= budget) return finish(moved);
-            setTimeout(tick, Bot.WALK_STEP_MS);
+            if (r === "morreu") {
+                self.player.setAlive(0);
+                self.room.game.checkDead();
+                return finish(moved);
+            }
+            if (r === false) return finish(moved);
+            setTimeout(tick, Bot.GB_FALL_FRAME_MS);
         };
         tick();
     }
@@ -575,6 +629,7 @@ module.exports = class Bot {
         // entao o total andado so' e' conhecido no callback.
         var finish = function (n) { if (typeof done === "function") done(n || 0); };
         if (!self.room || !self.room.game || !self.room.game.map) return finish(0);
+        self._walkSteps = 0; // medidor cheio a cada rodada, como o do jogador
         var cfg = self._walkConfig();
         var map = self.room.game.map;
 
@@ -590,7 +645,7 @@ module.exports = class Bot {
         if (nearest && nd < cfg.SEPARATION) {
             var away = self.player.x >= nearest.player.x ? 1 : -1;
             var targetX = nearest.player.x + away * (cfg.SEPARATION + 4);
-            self.walkToAsync(targetX, cfg.WALK_BUDGET, undefined, undefined, function (movedSep) {
+            self.walkToAsync(targetX, cfg.WALK_BUDGET, undefined, function (movedSep) {
                 self.broadcastMove();
                 finish(movedSep); // prioriza separar; rampa fica pra próxima rodada
             });
@@ -622,8 +677,8 @@ module.exports = class Bot {
             var go = !someoneOnRamp && (reachableThisTurn || !someoneInPath);
             if (trig && go) {
                 var targetX = edgeDir < 0 ? cfg.RAMP_EDGE : W - cfg.RAMP_EDGE;
-                // Sobe a rampa (degrau íngreme + margem de borda menor pra chegar na quina).
-                self.walkToAsync(targetX, cfg.WALK_BUDGET, cfg.RAMP_CLIMB_STEP, cfg.RAMP_EDGE, function (walked) {
+                // Sobe a rampa com a regra do player (margem de borda menor pra chegar na quina).
+                self.walkToAsync(targetX, cfg.WALK_BUDGET, cfg.RAMP_EDGE, function (walked) {
                     // Só "volta pra ter ângulo" se estiver TOTALMENTE travado (não andou nada) —
                     // aí a rampa é inalcançável mesmo. Se andou algo, segue progredindo nas próximas.
                     if (walked === 0 && self.objetivo) {
@@ -631,7 +686,6 @@ module.exports = class Bot {
                         self.walkToAsync(
                             self.player.x + backDir * cfg.MOBILE_W,
                             Math.floor(cfg.WALK_BUDGET / 2),
-                            cfg.MAX_STEP,
                             undefined,
                             function (extra) {
                                 self.broadcastMove();
@@ -921,18 +975,46 @@ var SHOT_SECONDS_WEIGHTS = {
     11: 1, 12: 1, 13: 1, 14: 1,
     15: 0.5, 16: 0.5, 17: 0.5, 18: 0.5, 19: 0.5, 20: 0.5,
 };
-var WALK_PX_PER_SECOND = 25;   // 170px (budget cheio) ~ 6,8s
+var WALK_PX_PER_SECOND = 31;   // andar do original no plano: 1,5px a cada 48ms
 var MAX_SHOT_SECONDS = 20;     // teto: o turno dura 20s (room.turn_time)
 
 // ---------------------------------------------------------------------------
-// CAMINHADA. O cliente interpola a posicao de um jogador remoto a WALK_SPEED =
-// 50px/s (ver 1023989.js). Mandando o trajeto inteiro de uma vez o sprite so'
-// desliza em linha reta ate' o destino - parecia teleporte. Enviando 6px a cada
-// 120ms o passo do bot fica identico ao de um humano e o carrinho acompanha o
-// relevo. Um humano manda posicao a cada 250ms; aqui e' mais fino, o que so'
-// deixa a curva mais fiel ao terreno.
-module.exports.WALK_STEP_PX = 6;
-module.exports.WALK_STEP_MS = 120;
+// CAMINHADA: o bot anda em quadros de 48ms como o jogador (walkToAsync) e manda
+// a posicao a cada quadro, entao o carrinho acompanha o relevo no cliente.
+
+// Queda do GunBound original: 1 quadro a cada 48 ms (OCharacter 0x463c70).
+module.exports.GB_FALL_FRAME_MS = 48;
+
+// [W, H, medidor, subida] do andar do mobile no original (o mesmo gbmove que
+// o cliente recebe); sem dado, o padrao do cliente GB_WALK_PADRAO.
+module.exports.andarDoMobile = function (mobile) {
+    var md = Types.MOBILES[mobile];
+    var o = md && GBPhysics.mobileOriginal(md.name);
+    return o && o.andar ? [o.andar.W, o.andar.H, o.andar.medidor, o.andar.subida] : [28, 24, 100, 60];
+};
+
+// Chao do .gme (0x463a60), igual a GBChao do cliente: meio do corpo (y - H/2)
+// livre -> 1o solido abaixo dele; meio enterrado mas o topo (y - H) livre ->
+// sobe meio corpo (e' assim que o mobile escala degrau); todo enterrado ->
+// fica, salvo se embaixo do pe for vazio. null = sem chao (cai pra fora).
+module.exports.gbChao = function (map, x, y, H) {
+    if (x < 0 || x >= map.w) return null;
+    var y0 = y - (H >> 1), r;
+    if (!map.IsPixel(x, y0)) r = map.GetUnder(x, y0);
+    else if (!map.IsPixel(x, y - H)) return y0;
+    else if (!map.IsPixel(x, y + 1)) r = map.GetUnder(x, y + 1);
+    else return y;
+    return typeof r === 'undefined' ? null : r;
+};
+
+// Um passo de andar do jogador (cliente Player2.Walk = .gme 0x466230): so'
+// mexe no x e para em x <= 0 / x >= largura-2. Nao ha parede no pe: barra a
+// ponta da frente a 30 px (walkToAsync) e o y vem do chao/queda por quadro.
+module.exports.gbWalkStep = function (map, x, y, dir) {
+    var d = x + dir;
+    if (d <= 0 || d >= map.w - 2) return null;
+    return { x: d, y: y };
+};
 
 // ---------------------------------------------------------------------------
 // ESPERA ATE' O DISPARO. O bot fica em turno o mesmo tanto de tempo que vai

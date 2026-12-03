@@ -4451,6 +4451,20 @@ module.exports = class Account {
             self.room.id,
             new Message.gameUpdate(self)
           );
+          // Andou para dentro de um buraco e caiu abaixo do mapa: no .gme a
+          // queda (0x463c70) segue ate sair do mapa e o mobile morre. Encerra
+          // o turno dele.
+          var _g = self.room.game;
+          if (
+            _g && !_g.game_endx && _w && _w.map &&
+            self.player.is_alive === 1 &&
+            typeof _y === "number" && _y > _w.map.h
+          ) {
+            self.player.setAlive(0);
+            _g.checkDead();
+            if (!_g.game_endx && _g.turn_player == self.player.position)
+              _g.gamePass(self);
+          }
         }
         break;
       }

@@ -26,6 +26,14 @@ require("setimmediate");
 var BotChat = require("./lib/botChat");
 const THOR_LEVEL = [0, 300, 900, 1800, 3200, 6000];
 
+// Choque da bala eletrica (characterdata, bloco do tiro): [raio P (campo 9),
+// campo 11, campo 12] por tipo de tiro (0 = S1, 1 = S2); o SS usa outra
+// classe. Aduka S1: 70 / 40 + 20; J.D S1: 70 / 45 + 15. S2 de ambos: P = 0.
+const CHOQUE_ELETRICO = {
+  Aduka: [[70, 40, 20], null, null],
+  "J.D": [[70, 45, 15], null, null],
+};
+
 // Dano do raio invocado por MOBILE, por nivel do Thor (valores de referencia do
 // jogo original). O raio do CLIMA Thor NAO usa isto - ele continua com
 // thor.damage / 2.
@@ -391,6 +399,55 @@ jumps:[],
     shoot.canPlayerCollide = false;
     shoot.kalsSome = true;
   }
+  // --- SS do Turtle (OTurtlePSSBullet 0x4a2b60 + 0x438790) ------------------
+  // Parado durante a "change" (ticks 44..53, GBFlight); no tick 54 vira 6
+  // OBullet a rumo-18..rumo+12 (passo 6), com o modulo da velocidade do pai e
+  // gravidade/vento dobrados, e o principal some sem explodir nem cavar.
+  turtleDivide(shoot) {
+    const gf = shoot.gbFlight;
+    if (shoot.turtleFeito || shoot.isComplete) return;
+    if (shoot.time < GBPhysics.TURTLE_SS_DIVIDE_T) return;
+    shoot.turtleFeito = true;
+    const tick = GBPhysics.TURTLE_SS.tick + GBPhysics.TURTLE_SS.pausa;
+    const dano = GBPhysics.TURTLE_SS_FILHO_DANO(GBPhysics.danoOriginal("Turtle", 2));
+    const cratera = GBPhysics.TURTLE_SS_FILHO_CRATERA;
+    const divPai = shoot.thorDiv != null ? shoot.thorDiv : GBPhysics.thorDivDe("Turtle", 2);
+    gf.turtleFilhos().forEach((est, k) => {
+      const sh = new Shoot({
+        x0: Math.floor(est.x / 256),
+        y0: Math.floor(est.y / 256),
+        ang: 0,
+        power: 0,
+        type: shoot.type,
+        stime: shoot.stime + tick * 24 * 2,
+        account: shoot.account,
+        shootId: shoot.shootId,
+        gbEstado: { ...est, nome: "Turtle" },
+        damage: dano,
+        pala_bunge: cratera.slice(),
+        image: Types.BULLETS.TURTLESS2,
+        explode: Types.EXPLODE.TURTLESS2,
+        ss: shoot.ss,
+        canPlayerCollide: true,
+        no_sound: k > 0,
+        espelhos: shoot.espelhos || null,
+        tornados: shoot.tornados || null,
+      });
+      // 0x438790 grava o numero de filhos em +0x328 (divisor do raio do Thor)
+      sh.thorDiv = divPai * GBPhysics.TURTLE_SS.filhos;
+      this.shoots[this.shoots_count] = sh;
+      this.shoots_count++;
+      this.shootPushData();
+    });
+    // o principal some ali: sem dano, cratera, explosao nem efeitos de fim
+    shoot.damage = null;
+    shoot.pala_bunge = [0, 0];
+    shoot.explode = null;
+    shoot.canPlayerCollide = false;
+    shoot.isComplete = true;
+    shoot._outOfBounds = true;
+  }
+
   // offset: tempo do pai (ticks do servidor) em que o filho nasce; o alvo do
   // tick t do filho e' a posicao do pai em offset + t*24 (rastro do pai).
   kalsFilho(pai, pos, f, cratera, stime, offset) {
@@ -603,6 +660,18 @@ jumps:[],
             }
             shoot.time++;
           } else shoot.update();
+          // SS do Armor: passou da "paradinha" -> 2o estagio (dano x2 e
+          // cratera com A x1,2; GBPhysics.ARMOR_SS). Bateu antes, fica no 1o.
+          if (
+            shoot.gbFlight && shoot.gbFlight.armorSS && !shoot._armorEstagio2 &&
+            shoot.time >= GBPhysics.ARMOR_SS_ESTAGIO2_T
+          ) {
+            shoot._armorEstagio2 = true;
+            if (typeof shoot.damage === "number")
+              shoot.damage = Math.trunc((shoot.damage * GBPhysics.ARMOR_SS.dano) / 100);
+            if (Array.isArray(shoot.pala_bunge) && shoot.pala_bunge[0] > 0)
+              shoot.pala_bunge = GBPhysics.ARMOR_SS_CRATERA2.slice();
+          }
           // ForceController.cast(shoot, self.game.weather.client.active);
           ////console.log(self.shoots[id]);
           //var ang = shoot.GetAngleAtTime();
@@ -626,6 +695,7 @@ jumps:[],
             : [0, 0];
           if (shoot.walking) this.checkWalker(shoot);
           if (shoot.gbFlight && shoot.gbFlight.kals) this.kalsDivide(shoot);
+          if (shoot.gbFlight && shoot.gbFlight.turtleSS) this.turtleDivide(shoot);
           if (shoot.homingFlight) this.kalsHoming(shoot);
           this.checkCollision(shoot);
           this.checkWeatersCast(shoot);
@@ -1147,8 +1217,10 @@ jumps:[],
               // Projeteis que oscilam em volta do voo (laser do Raon, orbita do
               // Trico, onda da Turtle) nao levam a camera: ela tremia seguindo
               // a oscilacao. O cliente pula estes ao escolher quem seguir.
+              // Agora seguem pelo CENTRO do voo (cam_path, sem a oscilacao).
               if (["laser", "orbita", "onda"].includes(shoot.gbFlight.mov))
-                this.shoots_data[this.shoots_complete].no_camera = true;
+                this.shoots_data[this.shoots_complete].cam_path =
+                  shoot.gbFlight.clientPathCentro(shoot.time);
             }
 
             // Segmento apenas refletido (tornado/espelho) nao dispara os efeitos
@@ -1158,8 +1230,11 @@ jumps:[],
               self.addAtMaxT(shoot);
               self.addAtEnd(shoot);
               self.addAtTime(shoot);
+              if (!shoot.isthor) self.choqueEletrico(shoot);
             }
-            self.addWeatherDamage(shoot);
+            // Tiro que saiu da tela (fundo/laterais) some sem invocar nada:
+            // nem o raio do Thor nem o raio do clima.
+            if (!shoot._outOfBounds) self.addWeatherDamage(shoot);
 
             //	console.log("====================== Final Shoot ============================")
             //	console.log(`Shoot`, this.shoots_data[this.shoots_complete])
@@ -1659,8 +1734,31 @@ jumps:[],
     const ant = shoot.getPosAtTime(Math.max(0, shoot.time - 24));
     const dir = shoot.a.x > ant.x ? 1 : shoot.a.x < ant.x ? -1 : 0;
     const x2 = x - dir;
-    let yFim = y;
-    while (yFim < m.h && !m.IsPixel(x2, yFim)) yFim++;
+    // "drop": a queda do OCharacter (0x463c70) com o chao de 0x463a60, igual
+    // a Player2.Fall do cliente. Antes procurava o 1o pixel a partir de y; no
+    // TETO (impacto por baixo de uma saliencia) o proprio y ja e' solido, o bot
+    // ficava pendurado la em cima no servidor enquanto o cliente o via cair.
+    const pl = shoot.account && shoot.account.player;
+    const mob = pl && Types.MOBILES[pl.mobile];
+    const H = GBPhysics.corpoDe(mob && mob.name).H || 24;
+    const chao = (yy) => {
+      const y0 = yy - (H >> 1);
+      let r;
+      if (!m.IsPixel(x2, y0)) r = m.GetUnder(x2, y0);
+      else if (!m.IsPixel(x2, yy - H)) return y0;
+      else if (!m.IsPixel(x2, yy + 1)) r = m.GetUnder(x2, yy + 1);
+      else return yy;
+      return r === undefined || r === 0 ? 1e5 : r;
+    };
+    let yFim = y, v = 0;
+    for (let n = 0; n < 3000; n++) {
+      if (yFim > m.h + 500) { yFim = m.h + 100; break; }
+      const g = chao(yFim);
+      if (yFim + v < g) { v++; yFim += v; continue; }
+      if (v < 5) { yFim = g; break; }
+      yFim = g - v; // quica
+      v = 1;
+    }
     return { x: x2, y, yFim };
   }
 
@@ -1943,12 +2041,22 @@ jumps:[],
             data.type === 0 ? 0 : data.type === 2 ? 2 : 1
           );
     const dano = Math.trunc(20 / (div > 0 ? div : 1)) + 20;
+    self.aplicaChoque(x, yc, 25, dano);
+  }
+
+  // Choque do .gme (0x442a10/0x442f20 marcam, ProcessLightningShock 0x443320
+  // propaga): quem estiver a menos de R px de (x, y) fica chocado e, em
+  // cadeia, quem estiver a menos de R px de um chocado. Cada um toma o dano
+  // UMA vez por turno (flag +0x108 do personagem = world.turnoChoque) e toca
+  // a animacao "shock".
+  aplicaChoque(x, y, R, dano) {
+    const self = this;
     const vivos = [];
     self.game.room.forPlayers(function (account) {
       const p = account.player;
       if (p && p.is_alive === 1) vivos.push(p);
     });
-    const R2 = 25 * 25;
+    const R2 = R * R;
     const chocados = [];
     const marca = (p) => {
       if (p._choque === self.turnoChoque) return;
@@ -1956,7 +2064,7 @@ jumps:[],
       chocados.push(p);
     };
     for (const p of vivos)
-      if ((p.x - x) * (p.x - x) + (p.y - yc) * (p.y - yc) < R2) marca(p);
+      if ((p.x - x) * (p.x - x) + (p.y - y) * (p.y - y) < R2) marca(p);
     for (let i = 0; i < chocados.length; i++)
       for (const p of vivos) {
         const c = chocados[i];
@@ -1965,12 +2073,24 @@ jumps:[],
     const sd = self.shoots_data[self.shoots_complete];
     for (const p of chocados) {
       p.disHpShield(dano, 0);
-      if (sd) sd.damages.push({ n: p.game_position, damage: dano, hp: p.hp, shield: p.shield });
+      if (sd) sd.damages.push({ n: p.game_position, damage: dano, hp: p.hp, shield: p.shield, shock: 1 });
       if (p.hp <= 0 && !p.pending_death && self.bonos) {
         p.pending_death = true;
         self.bonos.kills.push([p.game_position, true, false]);
       }
     }
+  }
+
+  // Bala eletrica do .gme (OElectricBullet, vtable 0x57564c, criada pela
+  // fabrica 0x42f2e0 para os tiros nao-SS dos tipos 8/9/15): ao explodir,
+  // 0x4716f0 chama 0x442f20 no ponto do impacto com raio = campo 9 do bloco
+  // do tiro (P) e dano = campos 11 + 12. So' tem efeito onde P > 0.
+  choqueEletrico(shoot) {
+    const nome = GBPhysics.nomeOriginalDe(shoot, Types);
+    const tab = CHOQUE_ELETRICO[nome];
+    const c = tab && tab[shoot.type];
+    if (!c || !shoot.a) return;
+    this.aplicaChoque(Math.round(shoot.a.x), Math.round(shoot.a.y), c[0], c[1] + c[2]);
   }
 
   addlightning(data) {

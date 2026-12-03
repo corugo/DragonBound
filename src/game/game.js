@@ -223,6 +223,22 @@ module.exports = class Game {
         player.revive_y = null;
         player.revive_turn = null;
         player.revive_deadline = null;
+        // Estado de item/tiro e' da partida: um Dual/Dual+/Teleporte ativado
+        // e nao disparado (ou o Dual da morte subita) nao pode vazar para a
+        // proxima partida.
+        player.DUAL = 0;
+        player.DUAL_PLUS = 0;
+        player.TELEPORT = 0;
+        player.itemUsed = Types.ITEM.NONE;
+        player.shot_pos = null;
+        player._choque = undefined;
+        // O delay tambem e' da partida. Sem zerar, ele acumulava em todas as
+        // partidas da sessao: o bot passivo do /debug (que vive de um delay
+        // de Bot.DEBUG_DELAY) acabava na frente e passava a vez dezenas de
+        // vezes seguidas, levando a partida a morte subita (sem SS, Dual).
+        player.delay = account.passive ? require("./bot").DEBUG_DELAY : 0;
+        player.delay_before = 0;
+        player.added_delay = 0;
         if (player.is_bot === 1) {
           account.init();
         }
@@ -455,9 +471,68 @@ module.exports = class Game {
         lastturn: p.lastturn,
       });
     }
+    // Volta caindo do ceu (.gme "Mobil dropping", 0x4e89a0): nasce em y = 0 no
+    // x marcado e cai com a gravidade de 0x463c70; enquanto cai, o vento
+    // empurra o x. O cliente roda a mesma queda com o mesmo vento (vai na
+    // mensagem), entao o ponto final daqui e' o mesmo que ele desenha.
+    var dropX = Math.round(p.x);
+    var ventoAng = (Math.round(self.wind_angle) + 180) % 360;
+    var ventoPot = Math.round(self.wind_power || 0);
+    var Hmob = p.mobile === Types.MOBILE.DRAGON ? 26 : 24;
+    var fim = self.simulaDrop(dropX, Hmob, ventoPot, ventoAng);
+    p.x = fim.x;
+    p.y = fim.y;
+    p.revive_drop = [dropX, ventoPot, ventoAng];
     p.move();
     self.gameserver.pushToRoom(self.room.id, new Message.revived(account, self.room));
+    p.revive_drop = null;
+    if (fim.morto) {
+      // o vento levou para fora do mapa: morre de novo, como no original
+      p.setAlive(0);
+      self.checkDead();
+    }
     return true;
+  }
+
+  // Queda do .gme (OCharacter 0x463c70) a partir de (x, 0): por quadro, chao =
+  // 1o solido abaixo de (x, y - H/2); se y + v < chao (ou x fora do mapa)
+  // v += 1, y += v e, no drop, acc += trunc(pot * cos(ang)) * 3,
+  // x += trunc(acc / 100), acc %= 100. Pousa com v < 5; com v >= 5 quica
+  // (y = chao - v, v = 1) e o drop acaba (o vento so age na 1a queda).
+  simulaDrop(x, H, pot, ang) {
+    var map = this.map, W = map.w, Hm = map.h;
+    var y = 0, v = 0, acc = 0, drop = true;
+    var empurra = Math.trunc(pot * Math.cos((ang * Math.PI) / 180)) * 3;
+    var chao = function () {
+      if (x < 0 || x >= W) return 1e5;
+      // chao do .gme (0x463a60), igual a Player2.GBChao do cliente
+      var y0 = y - (H >> 1), r;
+      if (!map.IsPixel(x, y0)) r = map.GetUnder(x, y0);
+      else if (!map.IsPixel(x, y - H)) return y0;
+      else if (!map.IsPixel(x, y + 1)) r = map.GetUnder(x, y + 1);
+      else return y;
+      return r === undefined ? 1e5 : r;
+    };
+    for (var n = 0; n < 3000; n++) {
+      if (y > Hm + 500) return { x: x, y: Hm + 100, morto: true };
+      var g = chao();
+      if (y + v < g || x < 0 || x >= W) {
+        v++;
+        y += v;
+        if (drop) {
+          acc += empurra;
+          x += Math.trunc(acc / 100);
+          acc %= 100;
+        }
+        continue;
+      }
+      if (v < 5) return { x: x, y: g, morto: false };
+      y = g - v;
+      v = 1;
+      drop = false;
+      acc = 0;
+    }
+    return { x: x, y: y, morto: y > Hm };
   }
 
   scoreHandleDeath() {

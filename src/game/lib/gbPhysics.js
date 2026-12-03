@@ -32,6 +32,20 @@ const SRV_TICKS = 24; // ticks do servidor por tick do original
 const SRV_POR_SEG = 485; // ticks do servidor por "segundo" da formula fechada
 const TICKS_MAX = 4000;
 const DOURADO_TICK = 36; // SS do Boomer fica dourado no 36o tick de voo
+// SS do Armor (OArmorPSSBullet, [6] 0x4546f0): no 36o tick de voo toca a
+// animacao "change" (bullet1p.epa: 11 frames de 1 tick, sem repetir) e, enquanto
+// ela toca, o projetil NAO anda - a "paradinha". Ao terminar vira "cnormal" e
+// multiplica o dano por campo 11 (200%) e o A da cratera por campo 12 (120%)
+// do bloco SS do characterdata (dano 280, A 70, B 134).
+const ARMOR_SS = { tick: 36, pausa: 11, dano: 200, A: 70, B: 134, cratera: 120 };
+// SS do Turtle (OTurtlePSSBullet, [6] 0x4a2b60): no 44o tick toca "change"
+// (bullet12p.epa: 10 frames de 1 tick, sem repetir) e fica parado enquanto ela
+// toca. Ao acabar, 0x438790(this, 6) cria 6 OBullet (imagem bullet12c) e o
+// principal some SEM explodir. Filho k: angulo = rumo - 18 + 6k (rumo de
+// 0x45e370), modulo da velocidade igual ao do pai, aceleracao (gravidade e
+// vento) x2, dano x campo 11 (70%) e A x campo 12 (60%) do bloco SS (300, A 46,
+// B 120), divisor do raio do Thor = 6 (+0x328).
+const TURTLE_SS = { tick: 44, pausa: 10, filhos: 6, passo: 6, dano: 70, A: 60, Abase: 46, B: 120 };
 
 const idiv = (a, b) => Math.trunc(a / b);
 const mod360 = (g) => ((g % 360) + 360) % 360;
@@ -245,16 +259,34 @@ class GBFlight {
   // nome: mobile do original | tipo: 0..2 | pj: {dA,dE,dF,mov,fase}
   // x0,y0: boca (px) | ang: angulo de mundo (0 dir, 90 cima) | barra: 0..400
   // windAng/windPower: como o servidor guarda (empurra para windAng + 180).
-  constructor({ nome, tipo, pj, x0, y0, ang, barra, windAng = 0, windPower = 0, espelhos = null, tornados = null }) {
+  constructor({ nome, tipo, pj, x0, y0, ang, barra, windAng = 0, windPower = 0, espelhos = null, tornados = null, estado = null }) {
     const mb = MOBILES[nome];
     this.espelhos = espelhos;
     this.tornados = tornados && tornados.length ? tornados : null;
     this.torn = null;
     this.ultimoEspelho = null;
+    if (estado) {
+      // Projetil criado no meio do voo (filhos do SS do Turtle): posicao,
+      // velocidade e aceleracao prontas, em 1/256 px por tick.
+      this.kals = null;
+      this.armorSS = false;
+      this.turtleSS = false;
+      this.mov = "base";
+      this.s = { vx: estado.vx, vy: estado.vy, ax: estado.ax, ay: estado.ay };
+      this.angI = mod360(Math.round((Math.atan2(-estado.vy, estado.vx) * 180) / Math.PI));
+      this.vel0 = { x: estado.vx, y: estado.vy };
+      this.cx = estado.x;
+      this.cy = estado.y;
+      this.pts = [{ x: this.cx, y: this.cy, vx: estado.vx, vy: estado.vy }];
+      this.apice = null;
+      return;
+    }
     pj = pj || { dA: 0, dE: 0, dF: 0, mov: "base" };
     // Kalsiddon: voa como OBullet; a divisao em teleguiados no apice e' feita
     // pelo world (Homing abaixo), que precisa do pai vivo para perseguir.
     this.kals = pj.mov === "kalsiddon" ? pj.div : null;
+    this.armorSS = nome === "Armor" && tipo === 2;
+    this.turtleSS = nome === "Turtle" && tipo === 2;
     this.mov = pj.mov === "kalsiddon" ? "base" : pj.mov;
     const P = mb.P[tipo] != null ? mb.P[tipo] : 100;
     // Grub: o leque soma na elevacao, espelhado pelo lado.
@@ -369,6 +401,18 @@ class GBFlight {
 
   step() {
     const s = this.s;
+    const pausa = this.armorSS ? ARMOR_SS : this.turtleSS ? TURTLE_SS : null;
+    if (pausa) {
+      s.tick = (s.tick || 0) + 1;
+      // Turtle: depois da pausa o principal ja virou os 6 filhos (world); o
+      // voo dele nao continua.
+      if (s.tick >= pausa.tick && (this.turtleSS || s.tick < pausa.tick + pausa.pausa)) {
+        // tocando "change": o tick termina antes de mover (nem gravidade)
+        const u = this.pts[this.pts.length - 1];
+        this.pts.push({ x: u.x, y: u.y, cx: u.cx, cy: u.cy, vx: s.vx, vy: s.vy, atras: u.atras });
+        return;
+      }
+    }
     if (this.mov === "boomer") this.boomerAntes();
     this.cx += s.vx;
     this.cy += s.vy;
@@ -390,7 +434,7 @@ class GBFlight {
     const x = this.cx + (d ? d[0] : 0), y = this.cy + (d ? d[1] : 0);
     const e = espelhoCruzado(this.espelhos, Math.floor(x / 256), Math.floor(y / 256), this.ultimoEspelho);
     if (e !== null) { s.vx = -s.vx; this.ultimoEspelho = e; }
-    this.pts.push({ x, y, vx: s.vx, vy: s.vy, atras: !!this.torn && s.vx < 0 });
+    this.pts.push({ x, y, cx: this.cx, cy: this.cy, vx: s.vx, vy: s.vy, atras: !!this.torn && s.vx < 0 });
   }
 
   ensure(i) {
@@ -411,6 +455,21 @@ class GBFlight {
     };
   }
 
+  // Trajetoria do CENTRO (sem a onda/orbita/laser) para a camera do cliente:
+  // [x, y, 0] a cada 20 ms de cliente, como clientPath.
+  clientPathCentro(durationTicks) {
+    const out = [];
+    const n = Math.ceil(durationTicks / 10) + 1;
+    for (let k = 0; k <= n; k++) {
+      const f = (k * 10) / SRV_TICKS, i = Math.floor(f), u = f - i;
+      const a = this.ensure(i), b = this.ensure(i + 1);
+      const ax = a.cx != null ? a.cx : a.x, ay = a.cy != null ? a.cy : a.y;
+      const bx = b.cx != null ? b.cx : b.x, by = b.cy != null ? b.cy : b.y;
+      out.push(Math.floor((ax + (bx - ax) * u) / 256), Math.floor((ay + (by - ay) * u) / 256), 0);
+    }
+    return out;
+  }
+
   // Velocidade do centro em unidades do servidor (px por 485 ticks).
   velAt(t) {
     const p = this.ensure(Math.floor(Math.max(0, t) / SRV_TICKS) + 1);
@@ -429,6 +488,27 @@ class GBFlight {
       friccion: Math.round(this.s.ax * ka),
       weight: Math.round(this.s.ay * ka),
     };
+  }
+
+  // SS do Turtle: estados (1/256 px por tick) dos 6 filhos criados por
+  // 0x438790 no tick em que a "change" acaba (TURTLE_SS.tick + pausa).
+  turtleFilhos() {
+    const T = TURTLE_SS;
+    const p = this.ensure(T.tick - 1); // posicao parada durante a pausa
+    const s = { vx: p.vx, vy: p.vy };
+    const rumo = direcaoVel(s);
+    const vel = Math.trunc(Math.sqrt(s.vx * s.vx + s.vy * s.vy));
+    const out = [];
+    let a = rumo - 3 * T.filhos; // 0x438790: angulo inicial = rumo - 3*n
+    for (let k = 0; k < T.filhos; k++, a += T.passo)
+      out.push({
+        x: p.x, y: p.y,
+        vx: Math.trunc(cos(a) * vel),
+        vy: -Math.trunc(sen(a) * vel),
+        ax: this.s.ax * 2,
+        ay: this.s.ay * 2,
+      });
+    return out;
   }
 
   // Tempo de cliente (ms) do apice, para os efeitos addAtMaxT.
@@ -594,4 +674,23 @@ module.exports = {
   SRV_TICKS,
   // tempo de cliente (ms) em que o SS do Boomer fica dourado
   DOURADO_MS: (DOURADO_TICK - 1) * SRV_TICKS * 2,
+  ARMOR_SS,
+  TURTLE_SS,
+  // SS do Turtle: tempo do SERVIDOR (shoot.time) em que o principal vira os
+  // 6 filhos; dano e cratera de cada filho.
+  TURTLE_SS_DIVIDE_T: (TURTLE_SS.tick + TURTLE_SS.pausa) * SRV_TICKS,
+  TURTLE_SS_FILHO_DANO: (base) => Math.trunc(((base || 300) * TURTLE_SS.dano) / 100),
+  TURTLE_SS_FILHO_CRATERA: (() => {
+    const A = Math.trunc((TURTLE_SS.Abase * TURTLE_SS.A) / 100);
+    return [Math.trunc((A * TURTLE_SS.B) / 200), A >> 1];
+  })(),
+  // SS do Armor: tempo de cliente (ms) em que comeca a "change" (troca de
+  // imagem) e tempo do SERVIDOR (shoot.time) a partir do qual ja e' o 2o estagio
+  ARMOR_SS_CHANGE_MS: (ARMOR_SS.tick - 1) * SRV_TICKS * 2,
+  ARMOR_SS_ESTAGIO2_T: (ARMOR_SS.tick + ARMOR_SS.pausa - 1) * SRV_TICKS,
+  // cratera [rx, ry] do 2o estagio: A * 120%, raio y = A/2, raio x = (A/2)*B/100
+  ARMOR_SS_CRATERA2: (() => {
+    const A = Math.trunc((ARMOR_SS.A * ARMOR_SS.cratera) / 100);
+    return [Math.trunc(((A / 2) * ARMOR_SS.B) / 100), Math.trunc(A / 2)];
+  })(),
 };

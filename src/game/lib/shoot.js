@@ -153,6 +153,10 @@ module.exports = class Shoot {
       // DragonBound (addAtMaxT "bulets") saem.
       if (this.gbFlight.kals && Array.isArray(this.addAtMaxT))
         this.addAtMaxT = this.addAtMaxT.filter((k) => k !== "bulets");
+      // SS do Turtle: a divisao em 6 e' do world (world.turtleDivide); a troca
+      // de imagem e os 4 filhos do DragonBound no apice saem.
+      if (this.gbFlight.turtleSS && Array.isArray(this.addAtMaxT))
+        this.addAtMaxT = this.addAtMaxT.filter((k) => k !== "bulets" && k !== "change");
       // No .gme o principal do Kalsiddon (OCarriorBullet) so some sem explodir
       // DEPOIS de dividir; se bater antes, explode e cava como um tiro comum.
       if (this.gbFlight.kals && this.damage == null) {
@@ -178,6 +182,24 @@ module.exports = class Shoot {
         this.pala_bunge = [cratera[0], cratera[1]];
       }
       // O cliente desenha pelo path; orbita/onda do DragonBound desligadas.
+      this.orbit = undefined;
+      this.addOrbit = undefined;
+    } else if (this.gbEstado) {
+      // Projetil do original criado em voo (filhos do SS do Turtle): segue a
+      // fisica do original a partir do estado dado; dano e cratera ja vem prontos.
+      this.gbFlight = new GBPhysics.GBFlight({
+        nome: this.gbEstado.nome,
+        tipo: this.type,
+        estado: this.gbEstado,
+        espelhos: this.espelhos || null,
+        tornados: this.tornados || null,
+      });
+      const eq = this.gbFlight.equivalente();
+      this.ang = this.gbFlight.angI;
+      this.power = eq.power;
+      this.friccion = eq.friccion;
+      this.weight = eq.weight;
+      this.v = new Vector2(this.ang, this.power);
       this.orbit = undefined;
       this.addOrbit = undefined;
     }
@@ -495,6 +517,8 @@ module.exports = class Shoot {
     if (this.gbFlight) {
       // SS do Boomer fica dourado no 36o tick de voo (OBoomerPSSBullet 0x459c10)
       if (this.boomerSS) return GBPhysics.DOURADO_MS;
+      // SS do Armor troca de imagem no 36o tick (inicio da "change")
+      if (this.gbFlight.armorSS) return GBPhysics.ARMOR_SS_CHANGE_MS;
       return this.gbFlight.apiceMs();
     }
     return Math.ceil(-this.v.y / this.weight) * 488;
