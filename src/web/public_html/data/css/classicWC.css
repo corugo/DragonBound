@@ -555,6 +555,11 @@ body.th,.th input,body.wc,.wc input{font-family:Emoji,Barlow,Verdana,sans-serif}
 .wc #gameItemSlot3{left:464px;top:6px}
 .wc #gameItemSlot4{left:499px;top:6px}
 .wc #gameItemSlot5{left:534px;top:6px}
+/* item marcado para o proximo turno: arte "pressionada" do gme (playitem*.img, quadro 2k+1 = mesmo icone a ~75% com o bisel invertido), aplicada aos icones HD -> items_pressed_WC.png; sem a sombra verde */
+.wc [id^=gameItemSlot].Pressed.itemDual,.wc [id^=gameItemSlot].Pressed.itemDualP,.wc [id^=gameItemSlot].Pressed.itemTeleport{box-shadow:none;background-image:url(/static/images/themes/classicWC/items_pressed_WC.png?1) !important;background-size:69px 94.5px !important}
+.wc [id^=gameItemSlot].Pressed.itemDual{background-position:0 0 !important}
+.wc [id^=gameItemSlot].Pressed.itemDualP{background-position:0 -31.5px !important}
+.wc [id^=gameItemSlot].Pressed.itemTeleport{background-position:0 -63px !important}
 .wc #message_over_items{left:359px;top:6px}
 .wc #powerBar{left:389px;top:47px;bottom:auto;height:22px;background-position:0 -1500px}
 .wc #powerMarks{left:389px;top:47px;bottom:auto}

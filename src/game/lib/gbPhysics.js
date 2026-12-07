@@ -45,6 +45,10 @@ const ARMOR_SS = { tick: 36, pausa: 11, dano: 200, A: 70, B: 134, cratera: 120 }
 // 0x45e370), modulo da velocidade igual ao do pai, aceleracao (gravidade e
 // vento) x2, dano x campo 11 (70%) e A x campo 12 (60%) do bloco SS (300, A 46,
 // B 120), divisor do raio do Thor = 6 (+0x328).
+// SS do Boomer (OBoomerPSSBullet, [6] 0x459c10): mesmo esquema do Armor - no
+// 36o tick toca "change" (bullet6p.epa: 10 frames de 1 tick) e, enquanto ela
+// toca, o step retorna antes de mover (a "paradinha" no ar).
+const BOOMER_SS = { tick: DOURADO_TICK, pausa: 10 };
 const TURTLE_SS = { tick: 44, pausa: 10, filhos: 6, passo: 6, dano: 70, A: 60, Abase: 46, B: 120 };
 // Grub: S2 (OReflectBullet, [6] 0x499b50) e SS (OMagePSSBullet, [6] 0x4878b0)
 // QUICAM no terreno. Toda batida no chao reflete o rumo pela inclinacao do
@@ -53,13 +57,13 @@ const TURTLE_SS = { tick: 44, pausa: 10, filhos: 6, passo: 6, dano: 70, A: 60, A
 // SS 1600, em 1/256 px por tick). Sem borda valida, sobe reto (90 graus). O contador +0x344 comeca na 1a batida e soma 1 por tick
 // ([2] 0x49ac60 / 0x488900); ao chegar na janela o projetil explode onde
 // estiver (S2: 0x2c = 44 ticks; SS: 2 x 0x5cf178 = 40 ticks). Mobile (+0xa8)
-// encosta = explode na hora. Depois da janela o SS estoura em serie
-// (GRUB_SS_RAJADA explosoes de 27, uma por tick, no mesmo ponto).
+// encosta = explode na hora. Nao ha "rajada" de explosoes: o SS fere por
+// tick em voo (world.danoContinuo, 0x488900) e explode uma vez so (0x48e090).
 const GRUB_QUIQUE = { 1: 44, 2: 40 };
 const GRUB_QUIQUE_VEL = { 1: 1800, 2: 1600 };
-const GRUB_SS_RAJADA = 10;
 
 const idiv = (a, b) => Math.trunc(a / b);
+const Quique = require("./gbQuique");
 const mod360 = (g) => ((g % 360) + 360) % 360;
 const sen = (g) => SENO[mod360(g)];
 const cos = (g) => SENO[mod360(g + 90)];
@@ -288,9 +292,10 @@ class GBFlight {
   // windAng/windPower: como o servidor guarda (empurra para windAng + 180).
   constructor({ nome, tipo, pj, x0, y0, ang, barra, windAng = 0, windPower = 0, espelhos = null, tornados = null, estado = null, terreno = null }) {
     const mb = MOBILES[nome];
-    // Quique do Grub (S2/SS): precisa do terreno (x, y) => solido
-    this.quica = nome === "Grub" && GRUB_QUIQUE[tipo] && typeof terreno === "function"
-      ? { janela: GRUB_QUIQUE[tipo], vel: GRUB_QUIQUE_VEL[tipo], terreno, inicio: null, fim: null }
+    // Quique do Grub (S2/SS), fiel ao .gme (lib/gbQuique.js): precisa do
+    // terreno {W, H, solido(x, y)}.
+    this.quica = nome === "Grub" && GRUB_QUIQUE[tipo] && terreno && typeof terreno.solido === "function"
+      ? { janela: GRUB_QUIQUE[tipo], vel: GRUB_QUIQUE_VEL[tipo], t: Quique.criaTerreno(terreno.W, terreno.H, terreno.solido), inicio: null, fim: null, quiques: [] }
       : null;
     this.espelhos = espelhos;
     this.tornados = tornados && tornados.length ? tornados : null;
@@ -302,6 +307,7 @@ class GBFlight {
       this.kals = null;
       this.armorSS = false;
       this.turtleSS = false;
+      this.boomerSS = false;
       this.mov = "base";
       this.s = { vx: estado.vx, vy: estado.vy, ax: estado.ax, ay: estado.ay };
       this.angI = mod360(Math.round((Math.atan2(-estado.vy, estado.vx) * 180) / Math.PI));
@@ -318,6 +324,7 @@ class GBFlight {
     this.kals = pj.mov === "kalsiddon" ? pj.div : null;
     this.armorSS = nome === "Armor" && tipo === 2;
     this.turtleSS = nome === "Turtle" && tipo === 2;
+    this.boomerSS = nome === "Boomer" && tipo === 2;
     this.mov = pj.mov === "kalsiddon" ? "base" : pj.mov;
     const P = mb.P[tipo] != null ? mb.P[tipo] : 100;
     // Grub: o leque soma na elevacao, espelhado pelo lado.
@@ -432,7 +439,7 @@ class GBFlight {
 
   step() {
     const s = this.s;
-    const pausa = this.armorSS ? ARMOR_SS : this.turtleSS ? TURTLE_SS : null;
+    const pausa = this.armorSS ? ARMOR_SS : this.boomerSS ? BOOMER_SS : this.turtleSS ? TURTLE_SS : null;
     if (pausa) {
       s.tick = (s.tick || 0) + 1;
       // Turtle: depois da pausa o principal ja virou os 6 filhos (world); o
@@ -440,28 +447,15 @@ class GBFlight {
       if (s.tick >= pausa.tick && (this.turtleSS || s.tick < pausa.tick + pausa.pausa)) {
         // tocando "change": o tick termina antes de mover (nem gravidade)
         const u = this.pts[this.pts.length - 1];
-        this.pts.push({ x: u.x, y: u.y, cx: u.cx, cy: u.cy, vx: s.vx, vy: s.vy, atras: u.atras });
+        this.pts.push({ x: u.x, y: u.y, cx: u.cx, cy: u.cy, vx: s.vx, vy: s.vy, atras: u.atras, a: u.a });
         return;
       }
     }
-    if (this.quica && this.quica.fim !== null) {
-      // estourou: fica parado no ponto da explosao
-      const u = this.pts[this.pts.length - 1];
-      this.pts.push({ x: u.x, y: u.y, cx: u.cx, cy: u.cy, vx: 0, vy: 0 });
-      return;
-    }
-    if (this.quica && this.quica.inicio !== null && this.pts.length - this.quica.inicio >= this.quica.janela) {
-      // fim da janela: explode onde estiver (no ar ou parado no chao)
-      this.quica.fim = this.pts.length;
-      const u = this.pts[this.pts.length - 1];
-      this.pts.push({ x: u.x, y: u.y, cx: u.cx, cy: u.cy, vx: 0, vy: 0 });
-      return;
-    }
+    if (this.quica) return this.passoQuique();
     if (this.mov === "boomer") this.boomerAntes();
     const px0 = this.cx, py0 = this.cy;
     this.cx += s.vx;
     this.cy += s.vy;
-    if (this.quica && this.quicaColide(px0, py0)) return;
     const d = this.desvio();
     if (this.tornados) {
       const pcx = Math.floor(this.cx / 256);
@@ -480,51 +474,59 @@ class GBFlight {
     const x = this.cx + (d ? d[0] : 0), y = this.cy + (d ? d[1] : 0);
     const e = espelhoCruzado(this.espelhos, Math.floor(x / 256), Math.floor(y / 256), this.ultimoEspelho);
     if (e !== null) { s.vx = -s.vx; this.ultimoEspelho = e; }
-    this.pts.push({ x, y, cx: this.cx, cy: this.cy, vx: s.vx, vy: s.vy, atras: !!this.torn && s.vx < 0 });
+    this.pts.push({ x, y, cx: this.cx, cy: this.cy, vx: s.vx, vy: s.vy, atras: !!this.torn && s.vx < 0, a: s.a });
   }
 
-  // Grub S2/SS: anda o trecho do tick pixel a pixel; no 1o pixel solido volta
-  // ao ultimo livre e reflete o rumo pela normal do terreno ali (soma dos
-  // vetores ate os pixels solidos num raio de 8 px, como as sondas +-8 de
-  // 0x49acf0); o modulo passa a ser q.vel. Devolve true se quicou.
-  quicaColide(px0, py0) {
-    const s = this.s, q = this.quica;
-    const x0 = px0 / 256, y0 = py0 / 256, x1 = this.cx / 256, y1 = this.cy / 256;
-    const n = Math.max(1, Math.ceil(Math.max(Math.abs(x1 - x0), Math.abs(y1 - y0))));
-    let lx = Math.floor(x0), ly = Math.floor(y0), bate = null;
-    for (let k = 1; k <= n; k++) {
-      const x = Math.floor(x0 + ((x1 - x0) * k) / n), y = Math.floor(y0 + ((y1 - y0) * k) / n);
-      if (y >= 0 && q.terreno(x, y)) { bate = { x, y }; break; }
-      lx = x; ly = y;
+  // Grub S2/SS: um tick do [6] do .gme (0x499b50 / 0x4878b0); ver lib/gbQuique.js.
+  // quica.fim = tick da explosao (fim da janela ou batida dentro do tornado).
+  passoQuique() {
+    const s = this.s, q = this.quica, t = q.t;
+    const k = this.pts.length;
+    const u = this.pts[k - 1];
+    if (q.fim !== null) {
+      this.pts.push({ x: u.x, y: u.y, cx: u.cx, cy: u.cy, vx: 0, vy: 0 });
+      return;
     }
-    if (!bate) return false;
-    let nx = 0, ny = 0;
-    for (let dy = -8; dy <= 8; dy++)
-      for (let dx = -8; dx <= 8; dx++) {
-        if (dx * dx + dy * dy > 64) continue;
-        if (bate.y + dy >= 0 && q.terreno(bate.x + dx, bate.y + dy)) { nx -= dx; ny -= dy; }
+    const ox = this.cx, oy = this.cy;
+    this.cx += s.vx;
+    this.cy += s.vy;
+    const bate = Quique.varre(t, ox >> 8, oy >> 8, this.cx >> 8, this.cy >> 8, null);
+    if (bate) {
+      this.cx = bate.x * 256;
+      this.cy = bate.y * 256;
+    }
+    const cont = q.inicio === null ? -1 : k - q.inicio;
+    let quique = null;
+    if (bate || cont === q.janela) {
+      if (cont >= q.janela || this.torn) {
+        // explode: no ponto da batida ou onde estava no tick anterior
+        q.fim = k;
+        const ex = bate ? this.cx : u.cx, ey = bate ? this.cy : u.cy;
+        this.pts.push({ x: ex, y: ey, cx: ex, cy: ey, vx: 0, vy: 0 });
+        return;
       }
-    let m = Math.hypot(nx, ny);
-    let rx, ry;
-    if (m === 0) { rx = 0; ry = -1; }
-    else {
-      nx /= m; ny /= m;
-      const vn = s.vx * nx + s.vy * ny;
-      rx = vn < 0 ? s.vx - 2 * vn * nx : s.vx;
-      ry = vn < 0 ? s.vy - 2 * vn * ny : s.vy;
-      const r = Math.hypot(rx, ry);
-      if (r === 0) { rx = nx; ry = ny; } else { rx /= r; ry /= r; }
+      const d = Quique.desencrava(t, bate.x, bate.y);
+      this.cx = d.X * 256;
+      this.cy = d.Y * 256;
+      if (q.inicio === null) q.inicio = k;
+      quique = Quique.reflete(t, s, d.X, d.Y, q.vel, cos, sen);
+      quique.x = d.X; quique.y = d.Y; quique.bx = bate.x; quique.by = bate.y; quique.tick = k;
+      q.quiques.push(quique);
     }
-    s.vx = Math.trunc(rx * q.vel);
-    s.vy = Math.trunc(ry * q.vel);
-    if (q.inicio === null) q.inicio = this.pts.length;
-    this.cx = lx * 256 + 128;
-    this.cy = ly * 256 + 128;
-    s.vx += s.ax;
-    s.vy += s.ay;
-    if (this.apice === null && s.vy > 0) this.apice = this.pts.length;
-    this.pts.push({ x: this.cx, y: this.cy, cx: this.cx, cy: this.cy, vx: s.vx, vy: s.vy, quique: true });
-    return true;
+    if (this.tornados) {
+      const pcx = this.cx >> 8;
+      if (!this.torn) {
+        this.torn = tornadoEm(this.tornados, pcx);
+        if (this.torn) s.tornCont = 0;
+      }
+      if (this.torn && !tornadoPasso(s, this.torn, pcx)) this.torn = null;
+    }
+    if (!this.torn) {
+      s.vx += s.ax;
+      s.vy += s.ay;
+    }
+    if (this.apice === null && s.vy > 0) this.apice = k;
+    this.pts.push({ x: this.cx, y: this.cy, cx: this.cx, cy: this.cy, vx: s.vx, vy: s.vy, quique: !!quique, atras: !!this.torn && s.vx < 0 });
   }
 
   ensure(i) {
@@ -615,6 +617,16 @@ class GBFlight {
     for (let k = 0; k <= n; k++) {
       const t = k * 10;
       const p = this.posAt(t);
+      if (this.mov === "boomer") {
+        // OBoomerBullet: o sprite e' desenhado no angulo do bumerangue
+        // ([0x39], tabela de desenho 0x11b40 via 0x45e410), nao no rumo. Sem
+        // hook (vento 0 / a favor) ele e' zerado todo tick: o bumerangue so'
+        // gira nos quadros, sem inclinar com a trajetoria. Com hook segue o
+        // rumo, vira 1 grau/tick ate a vertical e depois volta ao rumo.
+        const q = this.ensure(Math.floor(t / SRV_TICKS) + 1);
+        out.push(p.x, p.y, -(q.a || 0));
+        continue;
+      }
       const v = this.velAt(t);
       out.push(p.x, p.y, Math.round((Math.atan2(v.y, v.x) * 180) / Math.PI));
     }
@@ -781,9 +793,9 @@ module.exports = {
   ARMOR_SS_ESTAGIO2_T: (ARMOR_SS.tick + ARMOR_SS.pausa - 1) * SRV_TICKS,
   // cratera [rx, ry] do 2o estagio: A * 120%, raio y = A/2, raio x = (A/2)*B/100
   // SS do Boomer (OBoomerPSSBullet [6] 0x459c10): no 36o tick toca "change"
-  // (bullet6p.epa: 10 quadros, SEM parar) e, ao acabar, "cnormal" com dano x
+  // (bullet6p.epa: 10 quadros, parado no ar) e, ao acabar, "cnormal" com dano x
   // campo 81 (200%) e A x campo 82 (120%) do bloco SS (385, A 46, B 120).
-  BOOMER_SS_ESTAGIO2_T: (DOURADO_TICK + 10 - 1) * SRV_TICKS,
+  BOOMER_SS_ESTAGIO2_T: (BOOMER_SS.tick + BOOMER_SS.pausa - 1) * SRV_TICKS,
   BOOMER_SS_CRATERA2: (() => {
     const A = Math.trunc((46 * 120) / 100);
     return [Math.trunc(((A / 2) * 120) / 100), Math.trunc(A / 2)];
@@ -792,5 +804,9 @@ module.exports = {
     const A = Math.trunc((ARMOR_SS.A * ARMOR_SS.cratera) / 100);
     return [Math.trunc(((A / 2) * ARMOR_SS.B) / 100), Math.trunc(A / 2)];
   })(),
-  GRUB_SS_RAJADA,
+  GRUB_QUIQUE,
+  GRUB_QUIQUE_VEL,
+  sen,
+  cos,
+  tornadoEm,
 };

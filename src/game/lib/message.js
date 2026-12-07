@@ -417,7 +417,17 @@ Messages.gameStart = Message.extend({
                 // do GunBound original; null para mobiles sem dados.
                 trueAngles(mob_data),
                 andar(mob_data),
-                fullAngles(mob_data)
+                fullAngles(mob_data),
+                // Para a lista de turnos mostrar o delay exato de atirar agora
+                // (mesma conta do game.setTurnDelay).
+                [mob_data.delay || 0, mob_data.delay_rate || 10].concat([0, 1, 2].map(function (i) {
+                    var s = mob_data.shoots && mob_data.shoots[i] && mob_data.shoots[i][0];
+                    return s && s.delay ? s.delay : 0;
+                })),
+                [
+                    player.check_my_ava && !isNaN(player.avaDelayOne) ? player.avaDelayOne * Types.ITEM.NONE[1] : 0,
+                    player.check_my_ava && !isNaN(player.avaDelayTwo) ? player.avaDelayTwo : 0
+                ]
             ]);
 		});
 	//	console.log({is:"mensaje turn",data:this.players});

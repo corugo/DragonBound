@@ -905,6 +905,22 @@ module.exports = class Game {
         shootId: 0,
         bonos: false,
       };
+      // Teleporte do .gme (OItemBullet 0x4355a0, vtable 0x575818): bala comum
+      // com a gravidade do mobile e o MESMO bloco de tornado da OBullet
+      // (0x47b390/0x47a8d0). Voa com a fisica do original (S1, sem desvios) para
+      // atravessar o tornado/espelho dentro da fisica e so teleportar no impacto
+      // final - antes o tornado do DragonBound partia o voo em etapas e o
+      // teleporte acontecia na entrada do tornado (replay ncl32qeh).
+      if (mobile_data && GBPhysics.mobileOriginal(mobile_data.name)) {
+        data.type = 0;
+        data.gb = { nome: mobile_data.name, idx: 0, qtd: 1, item: true };
+        data.espelhos = ((self.weather && self.weather.active) || [])
+          .filter((f) => f && f.id === 7)
+          .map((f) => ({ px: f.px }));
+        data.tornados = ((self.weather && self.weather.active) || [])
+          .filter((f) => f && f.id === 8)
+          .map((f) => ({ px: f.px, size: f.power }));
+      }
       self.setTurnDelay({ delay: 0 }, account);
       self.world.shoots[self.world.shoots_count] = new Shoot(data);
       this.world.shoots_count = 1;
@@ -957,8 +973,8 @@ module.exports = class Game {
       // Projeteis do disparo de um mobile do original voam com a fisica dele.
       if (GBPhysics.mobileOriginal(mobile_data.name)) {
         data.gb = { nome: mobile_data.name, idx: shootId, qtd: shootData.length };
-        // Grub S2/SS quicam no terreno (GBFlight.quicaColide)
-        if (mobile_data.name === "Grub") data.terreno = (x, y) => self.world.map.IsPixel(x, y);
+        // Grub S2/SS quicam no terreno (GBFlight.passoQuique / lib/gbQuique.js)
+        if (mobile_data.name === "Grub") data.terreno = { W: self.world.map.w, H: self.world.map.h, solido: (x, y) => self.world.map.IsPixel(x, y) };
         // espelhos ativos: a reflexao e' feita dentro da fisica do original
         data.espelhos = ((self.weather && self.weather.active) || [])
           .filter((f) => f && f.id === 7)
@@ -1167,6 +1183,9 @@ module.exports = class Game {
     self.weather.update();
     if (self.weather.current.id == 0) self.thor.active = true;
     else self.thor.active = false;
+    // passar (F8) / fim de tempo tambem vira o turno: aplica o clima de troca
+    // de vento e o contador de troca de forca, como no fim do tiro
+    self.updateWind();
     clearTimeout(self.turnPassClock);
     if (typeof account !== "undefined") {
       if (account.player !== null) {

@@ -358,6 +358,8 @@ Types = {
     trueang: 23,
     gbmove: 24,
     fullang: 25,
+    delay_tab: 26, // [base, taxa/s, S1, S2, SS] (gametypes = characterdata do gme)
+    delay_mod: 27, // [desconto de tempo do avatar (stat_time*7), stat_item]
   },
   RECORDER_STATUS: {
     NO_INIT: 0,
@@ -2869,8 +2871,9 @@ Types.MOBILES = [
           addAtMaxT: ["change"],
           change: [
             {
+              // gme (0x459c10): so' troca o estado p/ "change"/"cnormal", sem
+              // explosao nem som no ar (o impacto continua EXPLODE.BOOMERSS)
               image: Types.BULLETS.BOOMERSS,
-              explode: Types.EXPLODE.BOOMERSS,
             },
           ],
         },

@@ -711,6 +711,16 @@ jumps:[],
           if (shoot.gbFlight && shoot.gbFlight.turtleSS) this.turtleDivide(shoot);
           if (shoot.homingFlight) this.kalsHoming(shoot);
           this.checkCollision(shoot);
+          // SS do Grub (OMagePSSBullet [2] 0x488900): todo tick do original
+          // chama 0x458430(x, y, this, 1, 0, 0) = dano de explosao (0x464ab0,
+          // sem excluir o dono) em quem estiver no raio, com o bloco SS (27,
+          // A 36). E' o "tremor" do alvo; so a explosao final (0x48e090) cava,
+          // chama o Thor e conta como impacto de tiro.
+          if (
+            shoot.gbFlight && shoot.gbFlight.quica && shoot.type === 2 &&
+            !shoot.isComplete && shoot.time > 0 && shoot.time % GBPhysics.SRV_TICKS === 0
+          )
+            this.danoContinuo(shoot);
           this.checkWeatersCast(shoot);
           if (!shoot.damageComplete) this.mageSSEscudo(shoot);
 
@@ -1262,7 +1272,6 @@ jumps:[],
               if (!shoot.isthor) self.tricoChamas(shoot);
               if (!shoot.isthor) self.iceSSVuln(shoot);
               if (!shoot.isthor) self.dragonFilhotes(shoot);
-              if (!shoot.isthor) self.grubRajada(shoot);
               if (!shoot.isthor) self.choqueSlash(shoot);
             }
             // Tiro que saiu da tela (fundo/laterais) some sem invocar nada:
@@ -1818,6 +1827,47 @@ jumps:[],
     );
     shoot._cavou = (shoot._cavou || []).concat(self.map._logCava);
     self.map._logCava = null;
+    if (self.mines.length) self.minasNaExplosao(shoot);
+  }
+
+  // Minas do Raon S2 diante de uma explosao (.gme):
+  // - 0x458430 (chamada em toda explosao) passa pela lista 0x186a3 (minas) em
+  //   0x496010: dx' = dx*100/B, dy; se dx'^2 + dy^2 < (A/2 + 10)^2 a mina
+  //   detona ([8] 0x494d70) e o dono vira quem causou a explosao. A explosao
+  //   da propria mina chama 0x458430 com o flag 0: nao encadeia.
+  //   Em termos da cratera [rx, ry] (ry = A/2, rx = ry*B/100): dx*ry/rx.
+  // - [2] 0x495850: sem chao embaixo ela cai (vel +1 px/tick) ate pousar;
+  //   saindo do mapa ela some sem explodir.
+  minasNaExplosao(shoot) {
+    const self = this;
+    const bj = shoot.bunge_jc || [0, 0];
+    const t = (shoot.stime || 0) + (shoot.time || 0) * 2;
+    if (!shoot.mineId && bj[0] > 0 && bj[1] > 0 && shoot.a) {
+      const rx = bj[0], ry = bj[1], R = ry + 10;
+      for (const m of self.mines) {
+        if (m.done) continue;
+        const dx = ((m.x - shoot.a.x) * ry) / rx, dy = m.y - shoot.a.y;
+        if (dx * dx + dy * dy < R * R) {
+          m.account = shoot.account;
+          self.explodeMine(m, t);
+        }
+      }
+    }
+    const slot = self.shoots_data[self.shoots_complete];
+    for (const m of self.mines) {
+      if (m.done) continue;
+      let y = m.y;
+      while (y < self.map.h && !self.map.IsPixel(m.x, y + 1)) y++;
+      if (y === m.y) continue;
+      if (y >= self.map.h) {
+        m.done = true;
+        (slot.mines_remove = slot.mines_remove || []).push(m.id);
+        continue;
+      }
+      m.y = y;
+      (slot.mines_move = slot.mines_move || []).push([m.id, m.x, y]);
+    }
+    self.mines = self.mines.filter((m) => !m.done);
   }
   // Roda fn com os pixels de `cavou` ([indice, alfa antigo]...) restaurados e
   // apaga de novo em seguida.
@@ -2065,6 +2115,10 @@ jumps:[],
       if (cr) ionGB.pala_bunge = [cr[0], cr[1]];
     }
     if (nomeIon === "Knight") Object.assign(ionGB, this.espadaKnight(data));
+    if (nomeIon === "A.Sate") {
+      Object.assign(ionGB, this.laserASate(data));
+      self.game.ion.angle = ionGB.ang;
+    }
     self.shoots[self.shoots_count] = new Shoot({
       ...shootConfig,
       ...data.config,
@@ -2074,6 +2128,45 @@ jumps:[],
     self.shoots_data[self.shoots_complete].isStage = true;
     self.shoots_count++;
     self.shootPushData();
+  }
+
+  // Lasers do satelite do A.Sate (OLaserIon: [2] 0x483270, inicio S1/S2
+  // 0x482bb0, inicio SS 0x482f40; laser ORealLaser 0x4332a0). Animacoes do
+  // laserion.epa: fire1/fire2/move, todas 1 tick por quadro. Cada laser mira
+  // da posicao atual do satelite ao ponto do impacto (0x47fb20).
+  // - S1: satelite 200 px acima do atirador; 1 laser no quadro 1 do fire1.
+  // - S2: satelite 550 px acima (ja sobe ao escolher o S2); 3 lasers nos
+  //   quadros 1/3/5 do fire2, com angulo -1, 0 e +1 grau.
+  // - SS: satelite 400 px acima; vai (metade da distancia por tick) ate
+  //   impacto -+40 e solta 6 lasers, 2 ticks entre eles, nas colunas
+  //   -40, -13, +14, +14, -13, -40 (passo trunc(tan 4 * 400) = 27, espelhado
+  //   pelo lado do tiro).
+  laserASate(data) {
+    const pl = data.account.player;
+    const k = data.config.iD || 0;
+    const T = { x: data.a.x, y: data.a.y };
+    const tick = GBPhysics.SRV_TICKS * 2; // stime por tick do original
+    const t0 = data.stime + data.time * 2;
+    const bits = (d) => { d = Math.abs(Math.round(d)); let n = 0; while (d > 0) { d >>= 1; n++; } return n; };
+    let x, y, dAng = 0, ticks;
+    if (data.type === 2) {
+      const passo = Math.trunc(Math.tan((4 * Math.PI) / 180) * 400);
+      const esquerda = data.ang > 90 && data.ang < 270; // vx < 0
+      const x0 = esquerda ? T.x + Math.trunc(passo / 2) + passo : T.x - Math.trunc(passo / 2) - passo;
+      const col = [0, 1, 2, 2, 1, 0][k] || 0;
+      x = x0 + (esquerda ? -passo : passo) * col;
+      y = pl.y - 400;
+      const n = Math.max(bits(x0 - pl.x), bits(200), 1);
+      ticks = n + 1 + 2 * k;
+    } else {
+      x = pl.x;
+      y = pl.y - (data.type === 1 ? 550 : 200);
+      ticks = 2 + 2 * k;
+      if (data.type === 1) dAng = [1, 0, -1][k] || 0;
+    }
+    let ang = (Math.atan2(-(T.y - y), T.x - x) * 180) / Math.PI + dAng;
+    if (ang < 0) ang += 360;
+    return { x0: Math.round(x), y0: Math.round(y), ang, stime: t0 + ticks * tick };
   }
 
   // Espadas do Knight (OKnightIon [2] 0x4802e0 -> OKnightBullet 0x434420).
@@ -2493,44 +2586,6 @@ jumps:[],
     }
   }
 
-  // --- SS do Grub (OMagePSSBullet 0x4878b0) --------------------------------
-  // Passada a janela de quiques, o projetil explode a cada tick em que encosta
-  // (bloco SS: 27 de dano, cratera [18, 18]) em vez de quicar: a "rajada". O
-  // 1o estouro e' o proprio projetil; os demais saem aqui, um por tick do
-  // original (48 de stime), no mesmo ponto, ate GRUB_SS_RAJADA no total.
-  grubRajada(shoot) {
-    if (!shoot.a || shoot.grubEstouro || shoot.type !== 2) return;
-    if (GBPhysics.nomeOriginalDe(shoot, Types) !== "Grub") return;
-    const dano = GBPhysics.danoOriginal("Grub", 2) || 27;
-    const cr = (GBPhysics.MOBILES.Grub.cratera || [])[2] || [18, 18];
-    const ix = Math.trunc(shoot.a.x), iy = Math.trunc(shoot.a.y);
-    const t0 = shoot.stime + shoot.time * 2;
-    for (let i = 1; i < GBPhysics.GRUB_SS_RAJADA; i++) {
-      const sh = new Shoot({
-        x0: ix,
-        y0: iy,
-        ang: 0,
-        power: 0,
-        type: shoot.type,
-        stime: t0 + i * GBPhysics.SRV_TICKS * 2,
-        account: shoot.account,
-        shootId: shoot.shootId,
-        gbEstado: { x: ix * 256, y: iy * 256, vx: 0, vy: 0, ax: 0, ay: 0, nome: "Grub" },
-        damage: dano,
-        pala_bunge: [cr[0], cr[1]],
-        image: shoot.image,
-        explode: shoot.explode,
-        ss: shoot.ss,
-        no_sound: i % 3 !== 0,
-      });
-      sh.grubEstouro = true;
-      sh.thorAt = { x: ix, y: iy };
-      this.shoots[this.shoots_count] = sh;
-      this.shoots_count++;
-      this.shootPushData();
-    }
-  }
-
   iceSSVuln(shoot) {
     if (!shoot.a || shoot.isthor || shoot.type !== 2) return;
     if (GBPhysics.nomeOriginalDe(shoot, Types) !== "Ice") return;
@@ -2878,6 +2933,11 @@ jumps:[],
         if (dx * dx + dy * dy <= 24 * 24) perto = true;
       });
       shoot.nearPlayer = perto;
+      // SS (OPSSAmoeba [2] 0x48d400): a cada tick do original chama
+      // 0x458430(x, y, this, 1, 0, 0) = dano de explosao (0x464ab0) em quem
+      // estiver no raio e aciona minas, com o bloco SS (27, cratera 17x17).
+      if (shoot.type === 2 && !shoot.walkEnd && shoot.time % GBPhysics.SRV_TICKS === 0)
+        self.danoContinuo(shoot);
       if (shoot.walkEnd === "tempo") {
         shoot.isComplete = true;
         self.addGroundHole(shoot);
@@ -2898,6 +2958,49 @@ jumps:[],
       shoot.isComplete = true;
       self.addGroundHole(shoot);
       shoot.groundCollide = true;
+    }
+  }
+
+  // Explosao sem cratera no ponto do andador (0x458430 do sapo do SS do Frog):
+  // dano de explosao do original (GBPhysics.danoExplosao) em cada jogador vivo
+  // no raio e minas do Raon dentro do raio detonam.
+  danoContinuo(shoot) {
+    const self = this;
+    // Bloco puro do .gme: o +ataque do avatar do DragonBound (Shoot: soma ate
+    // +50 por projetil) e o "scratch" na cratera se repetiriam a cada tick
+    // (replay bw1q7e7y: 1181 de dano onde o .gme da' ~580).
+    const nomeGB = GBPhysics.nomeOriginalDe(shoot, Types);
+    const dm = GBPhysics.danoOriginal(nomeGB, shoot.type) || shoot.damage;
+    const cr = shoot.pala_bunge && shoot.pala_bunge[1] > 0 ? shoot.pala_bunge : shoot.bunge_jc;
+    if (!(dm > 0) || !cr || !(cr[1] > 0) || !shoot.a) return;
+    const tb = GBPhysics.tipoTiroDe(nomeGB, shoot.type);
+    const sd = self.shoots_data[self.shoots_complete];
+    self.game.room.forPlayers(function (acc) {
+      const p = acc && acc.player;
+      if (!p || p.is_alive !== 1) return;
+      const mob = Types.MOBILES[p.mobile];
+      const corpo = GBPhysics.corpoDe(mob && mob.name);
+      const v = GBPhysics.danoExplosao(dm, shoot.a.x, shoot.a.y, cr, p, corpo, tb);
+      if (!(v > 0)) return;
+      p.disHpShield(v, 0);
+      if (sd) sd.damages.push({ n: p.game_position, damage: v, hp: p.hp, shield: p.shield, at: shoot.time * 2, bx: Math.round(shoot.a.x) });
+      if (p.hp <= 0 && !p.pending_death && self.bonos) {
+        p.pending_death = true;
+        self.bonos.kills.push([p.game_position, true, false]);
+      }
+    });
+    if (self.mines.length) {
+      const rx = cr[0] > 0 ? cr[0] : cr[1], ry = cr[1], R = ry + 10;
+      const t = (shoot.stime || 0) + shoot.time * 2;
+      for (const m of self.mines) {
+        if (m.done) continue;
+        const dx = ((m.x - shoot.a.x) * ry) / rx, dy = m.y - shoot.a.y;
+        if (dx * dx + dy * dy < R * R) {
+          m.account = shoot.account;
+          self.explodeMine(m, t);
+        }
+      }
+      self.mines = self.mines.filter((m) => !m.done);
     }
   }
 

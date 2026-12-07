@@ -26789,10 +26789,10 @@
       BULLET[BULLETS.NAKSS] = {
         file: "nakss",
         sound: AUDIO_NAK_FIRE1,
-        // rastro do SS (copias apagando atras da bala)
-        afterimage: 6,
-        afterimageGap: 35,
-        afterimageAlpha: 0.55,
+        // rastro do SS: mesmo renderizador do gme (7 copias, 1 tick, 1-k/8)
+        afterimage: 7,
+        afterimageTicks: 1,
+        afterimageAlpha: 1,
         graphics: [
           [29, 25, 23, 13],
           [30, 27, 24, 14],
@@ -26978,6 +26978,11 @@
       BULLET[BULLETS.BOOMERSS] = {
         file: "boomerSS",
         sound: AUDIO_BOOMER_FIRE,
+        // gme (0x4df740): 7 copias da bala nas posicoes dos 7 ticks anteriores,
+        // alpha 255-32k (= 1-k/8). Vale desde o disparo (RastroDefGB).
+        afterimage: 7,
+        afterimageTicks: 1,
+        afterimageAlpha: 1,
         graphics: [
           [36, 17, 17, 8],
           [42, 16, 23, 8],
@@ -35237,7 +35242,7 @@
             this.shooting_player.SetIon(
               void 0,
               0,
-              1 == a.ion_height ? -200 : -600,
+              1 == a.ion_height ? -200 : -550,
               500
             );
         this.Update(0);
@@ -36405,6 +36410,12 @@
               pp.AumentarHPby(newhp2, this.turn_number);
             }
             /*FIN TEST*/
+            // lembra o item desta vez p/ o delay ao vivo (a barra o consome)
+            this.itemDaVez = {
+              slot: a,
+              item: g_items[a],
+              turno: this.turn_number,
+            };
             this.dn.SendPlayerUseItem(a);
             //console.log("A_HP1:"+pp.hp);
             break;
@@ -36970,6 +36981,22 @@
       this.number_of_shots++;
       var h = 1 < this.queue.length;
       b = this.dragon2d.CreateShot(a, b, void 0, c, h);
+      // Dano por tick em voo (SS do Grub, sapo do SS do Frog): entrada com
+      // "at" (ms do proprio tiro) entra na hora, com a animacao de acerto.
+      if (a.damages && b && b.GetTimeLeft) {
+        var tAt = b.GetTimeLeft();
+        a.damages.forEach(function (g) {
+          if (null == g.at || null == g.hp) return;
+          setTimeout(function () {
+            if (f.destructed) return;
+            var p = f.GetPlayerByPlayerNumber(g.n);
+            // 0x464ab0: "fdamage" se o impacto vem do lado para onde o
+            // mobile olha, "bdamage" se vem de tras
+            p && p.ChangeHPShield(g.hp, g.shield ? g.shield : 0, d, !0,
+              null == g.bx ? void 0 : g.bx < p.x ? DIR_LEFT : DIR_RIGHT);
+          }, Math.max(0, tAt - ((a.time || 0) - g.at) / gSpeedAdjust));
+        });
+      }
       setTimeout(function () {
         m = !0;
         f.number_of_shots--;
@@ -36991,6 +37018,7 @@
             if (a.damages)
               for (h = 0; h < a.damages.length; h++)
                 (b = f.GetPlayerByPlayerNumber(a.damages[h].n)),
+                  null == a.damages[h].at &&
                   void 0 != a.damages[h].hp &&
                     b.ChangeHPShield(
                       a.damages[h].hp,
@@ -37016,6 +37044,10 @@
           if (a.mines_remove)
             for (h = 0; h < a.mines_remove.length; h++)
               f.RemoveMine(a.mines_remove[h]);
+          // mines_move: [id, x, y] = a mina perdeu o chao e caiu ate y.
+          if (a.mines_move)
+            for (h = 0; h < a.mines_move.length; h++)
+              f.MoveMine(a.mines_move[h][0], a.mines_move[h][1], a.mines_move[h][2]);
           if (a.mines_add)
             for (h = 0; h < a.mines_add.length; h++)
               f.CreateMine(
@@ -37218,6 +37250,26 @@
         x: b,
       };
       this.UpdateMines(a);
+    };
+    // Queda da mina (ORayonMine [2] 0x495850: vel +1 px por tick de 48 ms,
+    // acelerada): t = sqrt(2h) ticks, curva ease-in.
+    DangerBound.prototype.MoveMine = function (a, b, c) {
+      var d = this.mines[a];
+      if (d) {
+        var e = parseFloat(d.div.css("top")) || c,
+          k = Math.sqrt(2 * Math.max(0, c - e)) * 0.048;
+        d.div.css({
+          left: b,
+          rotate: AngleToRad(this.ground.GetAngle(b, c)),
+          transition: "top " + k + "s cubic-bezier(0.33, 0, 0.67, 0.33)",
+        });
+        setTimeout(function () {
+          d.div.css({
+            top: c,
+          });
+        }, 20);
+        d.x = b;
+      }
     };
     DangerBound.prototype.RemoveMine = function (a) {
       this.mines[a]
@@ -38192,17 +38244,34 @@
     // delay do tiro selecionado; a linha dele mostra esse valor e as outras a
     // diferenca para (delay dele + vivo), atualizando enquanto o tempo corre.
     var GB_DELAY_TURNO = {"0":[525,10,250,470,800],"1":[490,10,250,400,800],"2":[510,10,250,400,800],"3":[480,10,250,300,750],"4":[520,10,250,400,800],"5":[490,10,250,330,800],"6":[480,10,250,400,800],"8":[550,10,250,400,840],"9":[615,10,150,360,700],"10":[550,10,250,400,800],"11":[510,10,250,400,800],"12":[490,10,250,400,800],"13":[490,10,250,400,800],"14":[490,12,250,400,800],"15":[480,10,250,400,800],"16":[450,10,250,350,800],"17":[490,10,250,400,800],"18":[550,10,250,400,840],"19":[500,10,250,440,800],"21":[500,10,270,270,750],"22":[520,10,230,410,800]};
+    // delay dos itens (servidor Types.ITEM): [delay, fator do stat_item]
+    var GB_DELAY_ITEM = { 0: [550, 5.5], 1: [350, 1], 2: [400, 4] };
+    // Item marcado/usado por mim nesta vez (o servidor so' cobra o meu).
+    function ItemDaVezGB(g) {
+      if (g.itemDaVez && g.itemDaVez.turno == g.turn_number) return g.itemDaVez.item;
+      for (var s = 0; 6 > s; s++)
+        if ($("#gameItemSlot" + s).hasClass("Pressed") && void 0 !== g_items[s] && g_items[s] != ITEM_NONE)
+          return g_items[s];
+      return ITEM_NONE;
+    }
+    // Delay que a vez custaria se atirasse agora (igual ao game.setTurnDelay do
+    // servidor): tiro + base + segundos inteiros * taxa - stat_time*7 + item.
     function DelayAoVivoGB(g) {
       if (!g || -1 == g.turn || !g.start_turn_time || g.isGameOver) return null;
       var p = g.GetPlayerByPlayerNumber(g.turn);
       if (!p || !p.is_alive) return null;
-      var m = void 0 !== p.mobile_id ? p.mobile_id : p.mobile,
-        d = GB_DELAY_TURNO[m];
+      var d = p.delay_tab || GB_DELAY_TURNO[void 0 !== p.mobile_id ? p.mobile_id : p.mobile];
       if (!d) return null;
-      var ms = between(0, get_time() - g.start_turn_time, 1e3 * (g.turn_time || 20)),
+      var mod = p.delay_mod || [0, 0],
+        ms = between(0, get_time() - g.start_turn_time, 1e3 * (g.turn_time || 20)),
         // tiro: o meu eu sei; o dos outros nao chega pela rede -> S1
-        tiro = p.is_me && void 0 !== g.selectedShot ? g.selectedShot : SHOT1;
-      return { p: p, vivo: d[0] + floor(ms / 1e3) * d[1] + d[2 + tiro] };
+        tiro = p.is_me && void 0 !== g.selectedShot ? g.selectedShot : SHOT1,
+        item = p.is_me ? ItemDaVezGB(g) : ITEM_NONE,
+        di = GB_DELAY_ITEM[item],
+        // teleporte: o servidor cobra o tiro como 0
+        tiroDelay = 1 === item ? 0 : d[2 + tiro],
+        v = tiroDelay + d[0] + floor(ms / 1e3) * d[1] - mod[0] + (di ? di[0] - mod[1] * di[1] : 0);
+      return { p: p, vivo: Math.round(v) };
     }
     function UpdateTurnListGB() {
       var a = [], b, c,
@@ -38336,6 +38405,7 @@
         this.UpdateMines();
         this.FocusCameraOnPlayer(c);
         this.start_turn_time = get_time();
+        MarcaItemDaVezGB(this);
         // lista de turnos com o delay correndo (gme: redesenhada todo quadro)
         clearInterval(this.liveDelayInterval);
         this.liveDelayInterval = setInterval(function () {
@@ -41205,7 +41275,9 @@
         void 0 != a &&
           void 0 != a.length &&
           e.game &&
-          (GameSetItems(a[0]), a[1] != ITEM_NONE && e.game.DisableSS());
+          (GameSetItems(a[0]),
+          MarcaItemDaVezGB(e.game),
+          a[1] != ITEM_NONE && e.game.DisableSS());
       };
       k[SERVER_OPCODE.master_timer] = function (a) {
         MasterTimer(a);
@@ -43390,6 +43462,8 @@
       trueang: 23,
       gbmove: 24,
       fullang: 25,
+      delay_tab: 26,
+      delay_mod: 27,
     });
     function CPlayer(a, b, c, d, e) {
       if (void 0 == a) throw Error("CPlayer - bad arguments", a);
@@ -43410,6 +43484,8 @@
       this.lastturn = a[START_GAME_PLAYER.lastturn];
       this.mobile = a[START_GAME_PLAYER.mobile];
       this.mobile_id = this.mobile;
+      this.delay_tab = a[START_GAME_PLAYER.delay_tab];
+      this.delay_mod = a[START_GAME_PLAYER.delay_mod];
       this.aim = [
         new Vector(
           a[START_GAME_PLAYER.aim_s1_ang],
@@ -44568,7 +44644,7 @@
           left: -b.x,
           top: b.y,
         });
-      this.ion && this.SetIon(void 0, 0, 1 == a ? -600 : -200, 500);
+      this.ion && this.SetIon(void 0, 0, 1 == a ? -550 : -200, 500);
     };
     CPlayer.prototype.TeleportTo = function (a, b) {
       this.MoveTo(a, b);
@@ -46358,6 +46434,13 @@
         $("#itemSlot" + a)
           .removeClass()
           .addClass("itemNone"));
+    }
+    // Item usado nesta vez: so' guarda o item p/ o delay ao vivo. Na barra ele
+    // e' consumido (some), como no gme; o "pressionado" e' so' a pre-selecao
+    // feita na vez dos outros. Esquece quando outra vez comeca.
+    function MarcaItemDaVezGB(g) {
+      var u = g && g.itemDaVez;
+      u && u.turno != g.turn_number && (g.itemDaVez = null);
     }
     function GameSetItems(a) {
       for (var b = 0; b < a.length; b++) {
@@ -53208,7 +53291,7 @@
               )),
               this.anim_container.addChild(this.anim_obj),
               this.addChild(this.anim_container),
-              b.afterimage && this.CriaRastro(b, c);
+              RastroDefGB(b, this.shot) && this.CriaRastro(RastroDefGB(b, this.shot), b, c);
         this.created_div = !0;
         b &&
           (b.ion
@@ -53222,24 +53305,45 @@
               this.shooting_player.SetIon(
                 void 0,
                 0,
-                1 == b.ion_height ? -200 : -600,
+                1 == b.ion_height ? -200 : -550,
                 500
               ));
         this.Update(0);
       }
     };
-    // Rastro do SS (OPSSBullet [3] 0x4a0cd0 do GunBound: textura por jogador
-    // que guarda posicao e rumo do projetil a cada quadro). Aqui: copias da
-    // bala atras dela, defasadas afterimageGap ms e cada vez mais apagadas.
-    Shot2.prototype.CriaRastro = function (b, c) {
+    // Rastro de bala do gme (renderizador 0x4df740): cada quadro o jogo copia o
+    // quadro atual da bala num atlas (0x45c6d0) e o desenha tambem nas posicoes
+    // dos 7 quadros anteriores (historico 0x11938/0x11b38, deslocado 1 nivel por
+    // quadro em 0x4e26f0), com alpha 255-32k. O gme desenha 1 quadro por tick de
+    // logica (0x4141b0: periodo 50 ms), entao o nivel k = k ticks atras.
+    // Conversao: 1 tick do gme = GB_TICK_MS de cliente (servidor: SRV_TICKS 24
+    // ticks x 2 ms, a mesma escala do path dos tiros).
+    var GB_TICK_MS = 48;
+    // Rastro padrao do gme: 7 copias, 1 tick entre elas, alpha 1-k/8.
+    var GB_RASTRO_PADRAO = { afterimage: 7, afterimageTicks: 1, afterimageAlpha: 1 };
+    // Definicao do rastro: a da propria imagem, a da imagem para a qual o tiro
+    // vai trocar (SS do Boomer: o rastro existe desde o disparo) ou o padrao,
+    // quando o servidor marca o tiro com trail (toda bala do gme desenhada pelo
+    // atlas; onda da Turtle S2 e lasers nao).
+    function RastroDefGB(b, shot) {
+      if (b && b.afterimage) return b;
+      var c = shot && shot.change && BULLET[shot.change.img];
+      if (c && c.afterimage) return c;
+      return shot && shot.trail ? GB_RASTRO_PADRAO : null;
+    }
+    // def: parametros do rastro; b/c: imagem (BULLET) e arquivo das copias.
+    Shot2.prototype.CriaRastro = function (def, b, c) {
+      if (this.ghosts)
+        for (var i = 0; i < this.ghosts.length; i++) this.removeChild(this.ghosts[i].c);
       this.ghosts = [];
-      for (var k = 1; k <= b.afterimage; k++) {
+      this.ghostDef = def;
+      for (var k = 1; k <= def.afterimage; k++) {
         var g = new PIXI.DisplayObjectContainer(),
           s = new AnimatedSprite(c, b.graphics, 0, 0, BULLET_ANIM_FPS * gSpeedAdjust,
             !1, void 0 == b.loop ? LOOP_NORMAL : b.loop, 1, !0, !1, !1, void 0,
             b.epa, b.state ? b.state : b.epa ? "move" : void 0);
         g.addChild(s);
-        g.alpha = (b.afterimageAlpha || 0.6) * (1 - k / (b.afterimage + 1));
+        g.alpha = (def.afterimageAlpha || 0.6) * (1 - k / (def.afterimage + 1));
         g.visible = !1;
         this.addChildAt(g, 0);
         this.ghosts.push({ c: g, s: s, k: k });
@@ -53247,8 +53351,11 @@
     };
     Shot2.prototype.AtualizaRastro = function (a, b) {
       if (!this.ghosts) return;
+      b = this.ghostDef || b;
+      // espaco entre copias: em ticks do gme (afterimageTicks) ou ms legado
+      var passo = b.afterimageTicks ? b.afterimageTicks * GB_TICK_MS : b.afterimageGap || 40;
       for (var i = 0; i < this.ghosts.length; i++) {
-        var g = this.ghosts[i], t = a - g.k * (b.afterimageGap || 40);
+        var g = this.ghosts[i], t = a - g.k * passo;
         if (t < 0) { g.c.visible = !1; continue; }
         var p = this.GetPosAtTime(t),
           ang = void 0 === p.a ? this.zp.GetAngleAtTime(t, this.shot.jumps) : p.a;
@@ -53384,6 +53491,8 @@
             b.state ? b.state : b.epa ? "move" : void 0
           )),
           this.anim_container.addChild(this.anim_obj),
+          // o rastro do gme copia o quadro ATUAL da bala: refaz com a imagem nova
+          (this.ghostDef || RastroDefGB(b)) && this.CriaRastro(this.ghostDef || RastroDefGB(b), b, f),
           this.shot.change.exp &&
             this.dragon2d.CreateExplode(this.shot.change.exp, c.x, c.y));
         this.is_camera_focus &&
@@ -54260,7 +54369,7 @@
       this.ground = this.db.dragon2d.ground;
       a = ArrayToObject(
         a,
-        "n,id,name,guild,rank,x,y,hp,shield,shield_regen,minang,maxang,lastturn,mobile,avatars,aim_s1_ang,aim_s1_len,aim_s2_ang,aim_s2_len,aim_ss_ang,aim_ss_len,relationship_status,country,trueang,gbmove,fullang"
+        "n,id,name,guild,rank,x,y,hp,shield,shield_regen,minang,maxang,lastturn,mobile,avatars,aim_s1_ang,aim_s1_len,aim_s2_ang,aim_s2_len,aim_ss_ang,aim_ss_len,relationship_status,country,trueang,gbmove,fullang,delay_tab,delay_mod"
       );
       a.avatars = ArrayToObject(a.avatars, "head,body,eyes,flag,bg,fg");
       delete a.avatars.bg;

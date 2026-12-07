@@ -724,6 +724,14 @@ module.exports = class Room {
 							   self.status = Types.ROOM_STATUS.PLAYING;
                         if (self.game_mode === Types.GAME_MODE.BOSS)
                             self.map = -1;
+                        // /debug: volta ao modo/mapa da sala de antes
+                        if (self.debugOriginal) {
+                            self.game_mode = self.debugOriginal.game_mode;
+                            self.map = self.debugOriginal.map;
+                            self.forced_map = self.debugOriginal.forced_map;
+                            self.debugOriginal = null;
+                            self.gameserver.pushToRoom(self.id, new Message.roomState(self));
+                        }
 						   if (self.gameserver.server_subtype !== 3)
                                self.gameserver.sendRooms();
 							   

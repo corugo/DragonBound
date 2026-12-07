@@ -5219,6 +5219,16 @@ module.exports = class Commands {
             self.account.player.is_ready = 1;
             var mapDbg = parseInt(data[1]);
             if (isNaN(mapDbg) || mapDbg < 0) mapDbg = 0;
+            // BOSS so durante a partida (1 jogador contra o bot). A sala
+            // guarda o modo/mapa e volta a eles no fim (room.js, fim do
+            // jogo); antes ficava presa em BOSS e a tela de opcoes travava
+            // o avatar em ON. O avatar on/off segue a opcao da sala.
+            if (roomDbg.debugOriginal == null)
+              roomDbg.debugOriginal = {
+                game_mode: roomDbg.game_mode,
+                map: roomDbg.map,
+                forced_map: roomDbg.forced_map,
+              };
             roomDbg.game_mode = Types.GAME_MODE.BOSS;
             roomDbg.forced_map = mapDbg;
             self.account.onCreateBot({
@@ -5247,7 +5257,7 @@ module.exports = class Commands {
             });
             self.account.send([
               0,
-              "Debug: mapa " + mapDbg + (dbgWeather === "tornado" ? " + tornado sempre" : "") + " com 1 bot passivo. Iniciando...",
+              "Debug: mapa " + mapDbg + (dbgWeather === "tornado" ? " + tornado sempre" : "") + " com 1 bot passivo, avatar " + (roomDbg.is_avatars_on == 1 ? "ON" : "OFF") + ". Iniciando...",
               "",
               6,
             ]);

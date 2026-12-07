@@ -119,7 +119,9 @@ module.exports = class Shoot {
     // walk, divisoes) seguem com a fisica do DragonBound.
     if (this.gb && typeof this.power === "number") {
       const gb = this.gb;
-      const pj = GBPhysics.projetilOriginal(gb.nome, this.type, gb.idx, gb.qtd);
+      const pj = gb.item
+        ? { dA: 0, dE: 0, dF: 0, mov: "base", casou: true } // bala do item (teleporte)
+        : GBPhysics.projetilOriginal(gb.nome, this.type, gb.idx, gb.qtd);
       // Com a composicao do original, os desvios sao os dele (dA/dE/dF) e os
       // modifiers do DragonBound sao desfeitos; sem ela, ficam os modifiers.
       if (pj.casou && this.modifiers) {
@@ -144,6 +146,9 @@ module.exports = class Shoot {
       // Grub S2/SS: quem cuida do terreno e' o quique do GBFlight; o world so
       // explode no fim da janela (forceHit) ou no acerto em mobile.
       if (this.gbFlight.quica) this.canMapCollide = false;
+      // SS do Grub: a varredura do .gme (0x486a40) nao testa mobile; a bala
+      // atravessa o corpo e fere por tick (world.danoContinuo).
+      if (this.gbFlight.quica && this.type === 2) this.atravessaCorpo = true;
       // Formula fechada equivalente: e' o que os efeitos sem path desenham e o
       // que os projeteis filhos herdam (power "parent", tornado, espelho).
       const eq = this.gbFlight.equivalente();
