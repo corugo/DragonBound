@@ -54392,7 +54392,11 @@
           c = d;
           var d = 0,
             f;
-          for (f in b.registered) d++, b.registered[f](e);
+          for (f in b.registered) {
+            d++;
+            // um objeto com erro nao pode congelar o loop inteiro: loga e tira ele do relogio
+            try { b.registered[f](e); } catch (err) { console.error("[DragonClock] Update falhou, removendo", err); delete b.registered[f]; }
+          }
           b.registered_last && b.registered_last();
           b.length = d;
         }
@@ -56506,6 +56510,7 @@
       this.spr.setTexture ? this.spr.setTexture(a) : (this.spr.texture = a);
     };
     JewelFlame.prototype.Remove = Jewel.prototype.Remove;
+    JewelFlame.prototype.SoltaCamera = Jewel.prototype.SoltaCamera;
     Mine.prototype.constructor = Mine;
     Mine.prototype.Update = function (a) {
       this.y != this.targetY &&
