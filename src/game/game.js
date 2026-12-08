@@ -641,7 +641,11 @@ module.exports = class Game {
     self.world.joias = [];
     self.joiasNovas = [];
     for (var k = 0, t = 0; k < self.JOIA_INICIAIS && t < 60; t++) {
-      if (self.world.criaJoia(self.joiaX(), self.joiaSorteiaTipo())) k++;
+      var ji = self.world.criaJoia(self.joiaX(), self.joiaSorteiaTipo());
+      if (ji) {
+        ji.turnos = 1; // o 1o inicio de turno ja conta para elas
+        k++;
+      }
     }
   }
 
@@ -652,6 +656,12 @@ module.exports = class Game {
     if (!self.modoJewel() || self.game_endx) return;
     var j = self.world.criaJoia(self.joiaX(), self.joiaSorteiaTipo());
     if (j) self.joiasNovas.push(j.id);
+    // Inicio do proximo turno (0x4425a0): cada joia soma 1 no contador; com
+    // mais de 0x5cf168 (10) turnos a de -5 (tipo 3) vira a de 5 (tipo 2).
+    self.world.joias.forEach(function (jj) {
+      jj.turnos = (jj.turnos || 0) + 1;
+      if (jj.turnos > 10 && jj.tipo === 3) jj.tipo = 2;
+    });
   }
 
   // Quebra (0x47d870): pontos do jogador * (bonus + 100) / 100 e medidor do

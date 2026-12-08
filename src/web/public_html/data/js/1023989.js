@@ -52421,7 +52421,7 @@
         var h = a[f];
         e[h[0]] = !0;
         d[h[0]]
-          ? d[h[0]].FallTo(h[1], h[2])
+          ? (d[h[0]].SetTipo(h[3]), d[h[0]].FallTo(h[1], h[2]))
           : this.CreateJewel(h[0], h[1], h[2], h[3], 0 <= b.indexOf(h[0]) ? -200 : void 0);
       }
       for (f in d) e[f] || (d[f].Remove(), delete d[f]);
@@ -56389,6 +56389,7 @@
     }
     function Jewel(a, b, c, d) {
       PIXI.DisplayObjectContainer.call(this);
+      this.tipo = c;
       this.key = "jewel" + (c + 1);
       this.meta = JEWEL_META[this.key];
       this.x = a;
@@ -56409,6 +56410,17 @@
       if (this.anim == "drop" && this.y < this.targetY && a != "drop") return;
       this.anim = a;
       this.t = 0;
+    };
+    // A de -5 vira a de 5 depois de 10 turnos (0x4425a0)
+    Jewel.prototype.SetTipo = function (a) {
+      a != this.tipo &&
+        ((this.tipo = a),
+        (this.key = "jewel" + (a + 1)),
+        (this.meta = JEWEL_META[this.key]),
+        (this.spr.position.x = -this.meta.ax),
+        (this.spr.position.y = -this.meta.ay),
+        (this.frame = -1),
+        this.Play("say"));
     };
     Jewel.prototype.FallTo = function (a, b) {
       this.x = a;

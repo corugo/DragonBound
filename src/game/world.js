@@ -1857,7 +1857,8 @@ jumps:[],
     // a joia nao pode nascer dentro do terreno: comeca no topo e desce
     const y = this.joiaChao(x, 0);
     if (y == null) return null;
-    const j = { id: ++this.joiaSeq, x: x, y: y, tipo: tipo, hp: JOIA_HP[tipo], dano: 0, ultimo: null };
+    // turnos: contador +0xc0 (0x4425a0 soma 1 no inicio de cada turno)
+    const j = { id: ++this.joiaSeq, x: x, y: y, tipo: tipo, hp: JOIA_HP[tipo], dano: 0, ultimo: null, turnos: 0 };
     this.joias.push(j);
     return j;
   }
