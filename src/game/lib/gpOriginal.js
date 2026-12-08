@@ -28,12 +28,16 @@ const BONUS = {
   excellent_shot: [0, 50], //   > 500 de dano no turno (622)
   good_shot: [0, 20], //        > 250 (623)
   shot_bonus: [0, 10], //       > 150 (624)
+  hurricane: [0, 20], //        tiro passou por tornado (618)
+  boomer_shot: [0, 20], //      acertou voltando no sentido contrario (619)
+  back_shot: [0, 25], //        tiro para tras, mira > 90 graus (620)
   damage_1000: [1, 100], //     dano acumulado na partida (625)
   damage_2000: [2, 100], //     (626)
   damage_3000: [4, 100], //     (627)
 };
 
 const TEAM_DAMAGE_MIN = 50;
+const TIRO_ESPECIAL_MIN = 50; // Hurricane/Boomer/Back Shot: dano do turno >= 50
 const SHOT_TIERS = [
   [500, "excellent_shot"],
   [250, "good_shot"],
@@ -86,6 +90,7 @@ module.exports = {
   GOLD_FACTOR,
   BONUS,
   TEAM_DAMAGE_MIN,
+  TIRO_ESPECIAL_MIN,
   SHOT_TIERS,
   DAMAGE_TIERS,
   winBonus,

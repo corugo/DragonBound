@@ -480,7 +480,7 @@ class GBFlight {
       const pcx = Math.floor((this.cx + (d ? d[0] : 0)) / 256);
       if (!this.torn) {
         this.torn = tornadoEm(this.tornados, pcx);
-        if (this.torn) s.tornCont = 0;
+        if (this.torn) { s.tornCont = 0; if (this.tickTornado == null) this.tickTornado = this.pts.length; }
       }
       if (this.torn && !tornadoPasso(s, this.torn, pcx)) this.torn = null;
     }
@@ -492,7 +492,7 @@ class GBFlight {
     if (this.apice === null && s.vy > 0) this.apice = this.pts.length;
     const x = this.cx + (d ? d[0] : 0), y = this.cy + (d ? d[1] : 0);
     const e = espelhoCruzado(this.espelhos, Math.floor(x / 256), Math.floor(y / 256), this.ultimoEspelho);
-    if (e !== null) { s.vx = -s.vx; this.ultimoEspelho = e; }
+    if (e !== null) { s.vx = -s.vx; this.ultimoEspelho = e; if (this.tickEspelho == null) this.tickEspelho = this.pts.length; }
     this.pts.push({ x, y, cx: this.cx, cy: this.cy, vx: s.vx, vy: s.vy, atras: !!this.torn && s.vx < 0, a: s.a });
   }
 
@@ -544,7 +544,7 @@ class GBFlight {
       const pcx = this.cx >> 8;
       if (!this.torn) {
         this.torn = tornadoEm(this.tornados, pcx);
-        if (this.torn) s.tornCont = 0;
+        if (this.torn) { s.tornCont = 0; if (this.tickTornado == null) this.tickTornado = this.pts.length; }
       }
       if (this.torn && !tornadoPasso(s, this.torn, pcx)) this.torn = null;
     }
@@ -707,7 +707,7 @@ class Homing {
     if (this.tornados) {
       if (!this.torn) {
         this.torn = tornadoEm(this.tornados, px);
-        if (this.torn) s.tornCont = 0;
+        if (this.torn) { s.tornCont = 0; if (this.tickTornado == null) this.tickTornado = this.pts.length; }
       }
       if (this.torn && !tornadoPasso(s, this.torn, px)) this.torn = null;
     }
