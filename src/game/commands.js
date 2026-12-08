@@ -5231,6 +5231,11 @@ module.exports = class Commands {
               };
             roomDbg.game_mode = Types.GAME_MODE.BOSS;
             roomDbg.forced_map = mapDbg;
+            // 3o arg "jewel"/"score": o cliente e as joias/placar seguem esse
+            // modo; o servidor continua no BOSS (turnos do bot passivo).
+            var dbgModo = ("" + (data[3] || "")).toLowerCase();
+            roomDbg.debugModo =
+              dbgModo === "jewel" ? Types.GAME_MODE.JEWEL : dbgModo === "score" ? Types.GAME_MODE.SCORE : null;
             self.account.onCreateBot({
               positionOfBot: 1,
               bot_id: 0,

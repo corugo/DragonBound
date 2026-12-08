@@ -2421,6 +2421,8 @@ module.exports = class Account {
           self.gameserver.sendRoomssame(self, 0, null);
         } else if (_strtype === "score") {
           self.gameserver.sendRoomsscore(self, 0, null);
+        } else if (_strtype === "jewel") {
+          self.gameserver.sendRoomsscore(self, 0, null, Types.GAME_MODE.JEWEL);
         } else if (_strtype === "next") {
           self.player.channel_rango = self.player.channel_rango + 6;
           if (self.player.channel_rango > 20) self.player.channel_rango = 0;

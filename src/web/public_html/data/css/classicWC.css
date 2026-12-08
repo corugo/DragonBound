@@ -798,3 +798,15 @@ body.th,.th input,body.wc,.wc input{font-family:Emoji,Barlow,Verdana,sans-serif}
 .wc #wcMobFoto.mobile19{background-position:-149px -138px}
 .wc #wcMobFoto.mobile21{background-position:-12px -358px}
 .wc #wcMobFoto.mobile22{background-position:-558px -248px}
+
+/* Filtro Jewel do lobby e placar do canto (SCORE / JEWEL) no estilo do GunBound */
+#filter_jewel{position:absolute}
+.wcd #score_panel{right:7px;top:-150px;width:181px;height:142px;background:none;font-family:Arial,sans-serif}
+.wcd #score_panel .spTitle{position:absolute;left:0;top:0;width:181px;text-align:center;color:#fff;font:bold 15px Arial;text-shadow:1px 1px 0 #000}
+.wcd #score_panel .spRow{position:absolute;left:2px;width:177px;height:41px;background:url(/static/images/jewel/score_bg26.png) no-repeat}
+.wcd #score_panel .spRow span{position:absolute;left:48px;top:12px;font:bold 12px Arial;color:#333}
+.wcd #score_panel .spMy{top:20px}
+.wcd #score_panel .spEnemy{top:78px;background-image:url(/static/images/jewel/score_bg2.png)}
+.wcd #score_panel .spNum{position:absolute;left:auto;right:12px;width:40px;height:30px;font:bold 26px Arial;color:#f80;text-align:center;text-shadow:1px 1px 0 #000;background:#222;border:1px solid #888;border-radius:3px}
+.wcd #score_panel #score_panel_a{top:25px}
+.wcd #score_panel #score_panel_b{top:83px}

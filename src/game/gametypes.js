@@ -710,11 +710,12 @@ Types = {
     SCORE: 3,
     TAG: 4,
     ADUKA: 5,
+    JEWEL: 6,
   },
   // Modos em que bots participam (render/turnos/placar). Usado no lugar de checar só BOSS.
   BOT_MODES: [1, 5],
   // Modos que usam pontuacao + respawn (revive): SCORE e ADUKA.
-  SCORE_MODES: [3, 5],
+  SCORE_MODES: [3, 5, 6],   // pontuacao + respawn (revive); 6 = Jewel (revive sem gastar pontos)
   RANDOMIZER: [0, 1, 2, 3, 4, 5, 6, 8, 10, 11, 12, 13, 14, 15],
   GAME_ID: ["GM", "DN"],
   MAPS_PLAY: [

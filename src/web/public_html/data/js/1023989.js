@@ -25490,8 +25490,11 @@
       GAME_MODE_BOSS = 1,
       GAME_MODE_SAME = 2,
       GAME_MODE_SCORE = 3,
-      GAME_MODE_NAMES = ["SOLO", "BOSS", "SAME"],
-      GAME_MODE_NAMES_LOWER = ["Solo", "Boss", "Same"],
+      GAME_MODE_JEWEL = 6,
+      GAME_MODE_NAMES = ["SOLO", "BOSS", "SAME", "SCORE", "TAG", "ADUKA", "JEWEL"],
+      GAME_MODE_NAMES_LOWER = ["Solo", "Boss", "Same", "Score", "Tag", "Aduka", "Jewel"],
+      // modos que aparecem nas setas da sala (Score e Jewel do GunBound)
+      GAME_MODE_CICLO = [0, 1, 2, 3, 6],
       GAME_MODES = GAME_MODE_NAMES.length,
       CHAT_TYPE_NORMAL = 0,
       CHAT_TYPE_DEAD = 2,
@@ -33460,6 +33463,7 @@
       $("#filter_boss").attr("original-title", l.t("Show Boss mode rooms"));
       $("#filter_same").attr("original-title", l.t("Show Same mode rooms"));
       $("#filter_score").attr("original-title", l.t("Show Score mode rooms"));
+      $("#filter_jewel").attr("original-title", l.t("Show Jewel mode rooms"));
       $("#filter_friends").attr("original-title", l.t("Show your friends"));
       $("#filter_guild").attr("original-title", l.t("Show your guildmates"));
       $("#shop_delete_avatar").attr(
@@ -35720,7 +35724,7 @@
         throw Error("[DangerBound] Constructor called as a function");
       var e = ArrayToObject(
           b,
-          "players,first_turn,thor_x,thor_y,thor_a,thor_d,weather,wind_power,wind_angle,map,is_s1_disabled,event_game,game_mode,score,turn_time,guilds_info,wins_in_a_row,active_weathers,next_weather_pos,eventLetter"
+          "players,first_turn,thor_x,thor_y,thor_a,thor_d,weather,wind_power,wind_angle,map,is_s1_disabled,event_game,game_mode,score,turn_time,guilds_info,wins_in_a_row,active_weathers,next_weather_pos,eventLetter,jewels"
         ),
         f = e.players,
         h = e.map,
@@ -35822,8 +35826,13 @@
       $("#game_over").hide();
       $("#game_replay").hide();
       this.HideClickToRevive();
-      this.UpdateScore(a.score, a.score);
-      SetClass("#score_panel", "hide", this.game_mode != GAME_MODE_SCORE);
+      this.placar = null;
+      this.SyncPlacar(a.jewels, !0);
+      SetClass(
+        "#score_panel",
+        "hide",
+        this.game_mode != GAME_MODE_SCORE && this.game_mode != GAME_MODE_JEWEL
+      );
       $("#powerBar").css("width", 1);
       $("#walkBar").css("width", 400);
       $("#gameInput").val("");
@@ -36129,8 +36138,7 @@
         }
     };
     DangerBound.prototype.UpdateScore = function (a, b) {
-      $("#score_panel_a").html(a);
-      $("#score_panel_b").html(b);
+      this.DrawPlacar([a, b]);
     };
     DangerBound.prototype.ChatReceived = function (a, b, c) {
       var d,
@@ -37073,6 +37081,19 @@
           if (a.mines_move)
             for (h = 0; h < a.mines_move.length; h++)
               f.MoveMine(a.mines_move[h][0], a.mines_move[h][1], a.mines_move[h][2]);
+          // Jewel: acerto (shock), queda, sumico e quebra (efeito + medidor)
+          if (a.jewels_hit)
+            for (h = 0; h < a.jewels_hit.length; h++)
+              f.dragon2d.HitJewel(a.jewels_hit[h][0]);
+          if (a.jewels_move)
+            for (h = 0; h < a.jewels_move.length; h++)
+              f.dragon2d.MoveJewel(a.jewels_move[h][0], a.jewels_move[h][1], a.jewels_move[h][2]);
+          if (a.jewels_remove)
+            for (h = 0; h < a.jewels_remove.length; h++)
+              f.dragon2d.RemoveJewel(a.jewels_remove[h]);
+          if (a.jewels_break)
+            for (h = 0; h < a.jewels_break.length; h++)
+              f.BreakJewel(a.jewels_break[h]);
           if (a.mines_add)
             for (h = 0; h < a.mines_add.length; h++)
               f.CreateMine(
@@ -37109,6 +37130,7 @@
                     f.after_shot_next_weather_pos
                   ),
                   f.FlyMines(f.flyMines),
+                  f.SyncPlacar(f.after_shot_jewels),
                   f.AddEventLetter(f.addEventLetter),
                   f.StartNextTurn(),
                   f.QueueUnblock());
@@ -37324,6 +37346,36 @@
           b.animObj.ChangeEpaAnim(c ? "active" : "normal");
           void 0 !== e && b.animObj.SetFlip(e);
         }
+    };
+    // Placar do canto direito (SCORE / JEWEL), como no GunBound: "My Team"
+    // em cima (chevrons azuis), "Enemy Team" embaixo (laranja). v = [time A,
+    // time B]; Jewel = medidor 0..100, Score = pontos que restam.
+    DangerBound.prototype.MyTeam = function () {
+      var p = this.GetPlayerByPlayerNumber(this.my_player_number);
+      return p ? p.n % 2 : TEAM_A;
+    };
+    DangerBound.prototype.DrawPlacar = function (v) {
+      if (!v) return;
+      this.placar = v;
+      var t = this.MyTeam(),
+        m = v[t],
+        e = v[1 - t];
+      $("#score_panel_a").text(null == m ? "" : m);
+      $("#score_panel_b").text(null == e ? "" : e);
+      SetClass("#score_panel", "jewel", this.game_mode == GAME_MODE_JEWEL);
+      $("#score_panel .spTitle").text(this.game_mode == GAME_MODE_JEWEL ? "JEWEL" : "SCORE");
+    };
+    // Estado do servidor no fim do turno: v = placar; l = joias no mapa
+    // [id, x, y, tipo]; n = ids que acabaram de cair do ceu.
+    DangerBound.prototype.SyncPlacar = function (a, b) {
+      if (!a) return;
+      a.v && this.DrawPlacar(a.v);
+      a.l && this.dragon2d.SyncJewels(a.l, a.n || [], b);
+    };
+    DangerBound.prototype.BreakJewel = function (a) {
+      // [id, x, y, tipo, jogador, time, medidorA, medidorB]
+      this.dragon2d.BreakJewel(a[0], a[1], a[2], a[3]);
+      this.DrawPlacar([a[6], a[7]]);
     };
     DangerBound.prototype.FlyMines = function (a) {
       var b = this;
@@ -38078,7 +38130,7 @@
           case "play":
             b = ArrayToObject(
               b,
-              "next_turn_number,player_number,x,y,look,add_delay,next_turn_of_player,chat,thor_x,thor_y,thor_angle,thor_damage,new_weather,wind_power,wind_angle,shots,gold,active_weathers,next_weather_pos,next_hp,next_shield,flyMines,shotType,addEventLetter"
+              "next_turn_number,player_number,x,y,look,add_delay,next_turn_of_player,chat,thor_x,thor_y,thor_angle,thor_damage,new_weather,wind_power,wind_angle,shots,gold,active_weathers,next_weather_pos,next_hp,next_shield,flyMines,shotType,addEventLetter,jewels"
             );
             d = b.player_number;
             c = this.GetPlayerByPlayerNumber(d);
@@ -38090,6 +38142,7 @@
             this.after_shot_chat = b.chat;
             this.flyMines = b.flyMines;
             this.addEventLetter = b.addEventLetter;
+            this.after_shot_jewels = b.jewels;
             this.after_shot_gold =
               d == this.my_player_number && b.gold != this.gui_gold
                 ? b.gold
@@ -38143,13 +38196,14 @@
               this.after_shot_next_weather_pos
             );
             this.FlyMines(this.flyMines);
+            this.SyncPlacar(this.after_shot_jewels);
             this.StartNextTurn();
             this.AddEventLetter(this.addEventLetter);
             break;
             case "pass":
               b = ArrayToObject(
                 b,
-                "next_turn_number player_number x y look add_delay next_turn_of_player chat thor_x thor_y thor_angle thor_damage new_weather wind_power wind_angle active_weathers next_weather_pos".split(
+                "next_turn_number player_number x y look add_delay next_turn_of_player chat thor_x thor_y thor_angle thor_damage new_weather wind_power wind_angle active_weathers next_weather_pos jewels".split(
                   " "
                 )
               );
@@ -38177,6 +38231,7 @@
             
               // Draw active weathers and update weather position
               this.DrawWeathers(b.active_weathers, b.next_weather_pos);
+              this.SyncPlacar(b.jewels);
             
               this.StartNextTurn();
             break;
@@ -45383,7 +45438,7 @@
       });
       $("#RoomOptionsModeNext").click(function () {
         AudioPlay(AUDIO_BUTTON_SELECT2);
-        g_game_options_mode = (g_game_options_mode + 1) % GAME_MODES;
+        g_game_options_mode = GameModeStep(g_game_options_mode, 1);
         RoomOptionsChangeMode(
           g_game_options_mode,
           a.myPlayerInfo.unlock,
@@ -45392,8 +45447,7 @@
       });
       $("#RoomOptionsModePrev").click(function () {
         AudioPlay(AUDIO_BUTTON_SELECT2);
-        g_game_options_mode =
-          (g_game_options_mode + GAME_MODES - 1) % GAME_MODES;
+        g_game_options_mode = GameModeStep(g_game_options_mode, -1);
         RoomOptionsChangeMode(
           g_game_options_mode,
           a.myPlayerInfo.unlock,
@@ -45509,6 +45563,11 @@
       DragonMapCreator();
     }
     var turnTimeSetting = 20;
+    function GameModeStep(a, d) {
+      var i = GAME_MODE_CICLO.indexOf(a);
+      if (0 > i) i = 0;
+      return GAME_MODE_CICLO[(i + d + GAME_MODE_CICLO.length) % GAME_MODE_CICLO.length];
+    }
     function RoomOptionsChangeMode(a, b, c) {
       a != GAME_MODE_BOSS &&
         $("#RoomOptionsAvatars").text() == l.t("ON") &&
@@ -45518,7 +45577,7 @@
       );
       $("#RoomOptionsMode")
         .text(GAME_MODE_NAMES[a])
-        .removeClass("gameMode0 gameMode1 gameMode2 gameMode3")
+        .removeClass("gameMode0 gameMode1 gameMode2 gameMode3 gameMode6")
         .addClass("gameMode" + a);
       $("#RoomOptionsModeIcon")
         .removeClass()
@@ -45539,12 +45598,6 @@
             )
           ),
           $("#RoomOptionsOK").hide())
-        : a == GAME_MODE_SCORE && 5 > b
-        ? ($("#RoomOptionsModeLocked").show(),
-          $("#RoomOptionsMessage").html(
-            l.t("This mode is locked until you win the 5 first boss levels.")
-          ),
-          $("#RoomOptionsOK").hide())
         : ($("#RoomOptionsModeLocked").hide(),
           $("#RoomOptionsOK").show(),
           (b = ""),
@@ -45554,8 +45607,10 @@
             ? (b = "Fight computer players at increasing difficulty.")
             : a == GAME_MODE_SAME
             ? (b = "Everyone use the same mobile as the room master.")
-            : a == GAME_MODE_SCORE &&
-              (b = "Revive after you die. First team to get to 0 points lose."),
+            : a == GAME_MODE_SCORE
+            ? (b = "Revive after you die. First team to get to 0 points lose.")
+            : a == GAME_MODE_JEWEL &&
+              (b = "Break the jewels to fill your team's gauge. First team to 100 wins."),
           $("#RoomOptionsMessage").html(l.t(b)));
       FixRoomOptionsDialog(c);
     }
@@ -45846,7 +45901,7 @@
       $("#game_dnd_btn,#btnFriendsText,#gameBcm").toggle(!c);
       d = b.game_mode;
       $("#room_game_mode")
-        .removeClass("gameMode0 gameMode1 gameMode2 gameMode3")
+        .removeClass("gameMode0 gameMode1 gameMode2 gameMode3 gameMode6")
         .addClass("gameMode" + d)
         .html(GAME_MODE_NAMES[d]);
       g_game_mode = g_game_options_mode = d;
@@ -49180,6 +49235,10 @@
         0 == g_server_type &&
           (AudioPlay(AUDIO_BUTTON_SELECT2), a.SendChannelRooms("score"));
       });
+      $("#filter_jewel").click(function () {
+        0 == g_server_type &&
+          (AudioPlay(AUDIO_BUTTON_SELECT2), a.SendChannelRooms("jewel"));
+      });
       $("#filter_friends").click(function () {
         0 == g_server_type &&
           (AudioPlay(AUDIO_BUTTON_SELECT2), a.SendChannelRooms("friends"));
@@ -50092,14 +50151,14 @@
       $("#CreateRoomModeNext").click(function () {
         AudioPlay(AUDIO_BUTTON_SELECT2);
         CreateRoomChangeMode(
-          (g_create_room_game_mode + 1) % GAME_MODES,
+          GameModeStep(g_create_room_game_mode, 1),
           a.myPlayerInfo.unlock
         );
       });
       $("#CreateRoomModePrev").click(function () {
         AudioPlay(AUDIO_BUTTON_SELECT2);
         CreateRoomChangeMode(
-          (g_create_room_game_mode + GAME_MODES - 1) % GAME_MODES,
+          GameModeStep(g_create_room_game_mode, -1),
           a.myPlayerInfo.unlock
         );
       });
@@ -50109,7 +50168,7 @@
       UpdateNumPlayersCreate();
       $("#CreateRoomMode")
         .text(GAME_MODE_NAMES[a])
-        .removeClass("gameMode0 gameMode1 gameMode2 gameMode3")
+        .removeClass("gameMode0 gameMode1 gameMode2 gameMode3 gameMode6")
         .addClass("gameMode" + a);
       $("#CreateRoomModeIcon")
         .removeClass()
@@ -50130,12 +50189,6 @@
             )
           ),
           $("#dialogCreateRoomButtonOK").hide();
-      else if (a == GAME_MODE_SCORE && 5 > b)
-        $("#dialogCreateLocked").show(),
-          $("#dialogCreateMessage").html(
-            l.t("This mode is locked until you win the 5 first boss levels.")
-          ),
-          $("#dialogCreateRoomButtonOK").hide();
       else {
         $("#dialogCreateLocked").hide();
         $("#dialogCreateRoomButtonOK").show();
@@ -50146,8 +50199,10 @@
           ? (c = "Fight computer players at increasing difficulty.")
           : a == GAME_MODE_SAME
           ? (c = "Everyone use the same mobile as the room master.")
-          : a == GAME_MODE_SCORE &&
-            (c = "Revive after you die. First team to get to 0 points lose.");
+          : a == GAME_MODE_SCORE
+          ? (c = "Revive after you die. First team to get to 0 points lose.")
+          : a == GAME_MODE_JEWEL &&
+            (c = "Break the jewels to fill your team's gauge. First team to 100 wins.");
         $("#dialogCreateMessage").html(l.t(c));
       }
     }
@@ -50917,7 +50972,7 @@
       1 == b
         ? (dragonTheme.ReTheme(),
           $(
-            "#buttonQuickJoin,#buttonCreateRoom,#buttonJoin,#buttonRoomsListUp,#buttonRoomsListDown,#filter_all,#filter_waiting,#filter_normal,#filter_boss,#filter_same,#filter_score,#filter_friends,#filter_guild,.room,#join_room2,#join_password_input"
+            "#buttonQuickJoin,#buttonCreateRoom,#buttonJoin,#buttonRoomsListUp,#buttonRoomsListDown,#filter_all,#filter_waiting,#filter_normal,#filter_boss,#filter_same,#filter_score,#filter_jewel,#filter_friends,#filter_guild,.room,#join_room2,#join_password_input"
           ).hide(),
           $(
             "#buttonStart1v1,#buttonCreateTeam,#buttonJoinTeam,#lobbyButtonMobile,#tournament_info,#tournament_info2,#lobbyinfochar,#lobbyButtonItem"
@@ -50957,7 +51012,7 @@
           g_tabsMenu.SetLobbyButtonsToItems(!0))
         : (dragonTheme.ReTheme(),
           $(
-            "#buttonQuickJoin,#buttonCreateRoom,#buttonJoin,#buttonRoomsListUp,#buttonRoomsListDown,#filter_all,#filter_waiting,#filter_normal,#filter_boss,#filter_same,#filter_score,#filter_friends,#filter_guild,.room,#join_room2,#join_password_input"
+            "#buttonQuickJoin,#buttonCreateRoom,#buttonJoin,#buttonRoomsListUp,#buttonRoomsListDown,#filter_all,#filter_waiting,#filter_normal,#filter_boss,#filter_same,#filter_score,#filter_jewel,#filter_friends,#filter_guild,.room,#join_room2,#join_password_input"
           ).show(),
           $(".room").hide(),
           $(
@@ -52331,6 +52386,45 @@
           }
           d.ChangeAnim(e ? "active" : "normal", h);
         }
+    };
+    // ---- Joias do modo Jewel (OJewel do GunBound) ----
+    Dragon2D.prototype.CreateJewel = function (a, b, c, d, e) {
+      this.world.jewels || (this.world.jewels = {});
+      if (this.world.jewels[a]) return this.world.jewels[a];
+      b = new Jewel(b, c, d, e);
+      this.world.jewels[a] = b;
+      this.camera_container.addChild(b, ZINDEX.mine);
+      return b;
+    };
+    Dragon2D.prototype.MoveJewel = function (a, b, c) {
+      (a = this.world.jewels && this.world.jewels[a]) && a.FallTo(b, c);
+    };
+    Dragon2D.prototype.HitJewel = function (a) {
+      (a = this.world.jewels && this.world.jewels[a]) && a.Play("shock");
+    };
+    Dragon2D.prototype.RemoveJewel = function (a) {
+      var b = this.world.jewels && this.world.jewels[a];
+      b && (b.Remove(), delete this.world.jewels[a]);
+    };
+    Dragon2D.prototype.BreakJewel = function (a, b, c, d) {
+      this.RemoveJewel(a);
+      AudioPlay("jblast");
+      var e = new JewelFlame(d, b, c);
+      this.camera_container.addChild(e, ZINDEX.explode);
+    };
+    Dragon2D.prototype.SyncJewels = function (a, b, c) {
+      var d = this.world.jewels || (this.world.jewels = {}),
+        e = {},
+        f;
+      if (c) for (f in d) d[f].Remove(), delete d[f];
+      for (f = 0; f < a.length; f++) {
+        var h = a[f];
+        e[h[0]] = !0;
+        d[h[0]]
+          ? d[h[0]].FallTo(h[1], h[2])
+          : this.CreateJewel(h[0], h[1], h[2], h[3], 0 <= b.indexOf(h[0]) ? -200 : void 0);
+      }
+      for (f in d) e[f] || (d[f].Remove(), delete d[f]);
     };
     Dragon2D.prototype.FlyMines = function (a) {
       if (a) {
@@ -53730,7 +53824,7 @@
       this.dragon2d = g_dragon2d;
       b = ArrayToObject(
         b,
-        "players,first_turn,thor_x,thor_y,thor_a,thor_d,weather,wind_power,wind_angle,map,is_s1_disabled,event_game,game_mode,score,turn_time,guilds_info,wins_in_a_row,active_weathers,next_weather_pos,eventLetter"
+        "players,first_turn,thor_x,thor_y,thor_a,thor_d,weather,wind_power,wind_angle,map,is_s1_disabled,event_game,game_mode,score,turn_time,guilds_info,wins_in_a_row,active_weathers,next_weather_pos,eventLetter,jewels"
       );
       this.my_user_id = a;
       this.my_player_index = this.my_player_number = -1;
@@ -53905,8 +53999,7 @@
     DangerBound2.prototype.ReceivedChatArray =
       DangerBound.prototype.ReceivedChatArray;
     DangerBound2.prototype.UpdateScore = function (a, b) {
-      $("#score_panel_a").html(a);
-      $("#score_panel_b").html(b);
+      this.DrawPlacar([a, b]);
     };
     DangerBound2.prototype.ChatReceived = function (a, b, c) {
       var d,
@@ -54054,6 +54147,10 @@
     DangerBound2.prototype.FlyMines = function (a) {
       this.dragon2d.FlyMines(a);
     };
+    DangerBound2.prototype.MyTeam = DangerBound.prototype.MyTeam;
+    DangerBound2.prototype.DrawPlacar = DangerBound.prototype.DrawPlacar;
+    DangerBound2.prototype.SyncPlacar = DangerBound.prototype.SyncPlacar;
+    DangerBound2.prototype.BreakJewel = DangerBound.prototype.BreakJewel;
     DangerBound2.prototype.PlayMoveSound = DangerBound.prototype.PlayMoveSound;
     DragonFreeze(DangerBound2);
     function Ground2(a) {
@@ -56265,6 +56362,101 @@
       DragonClock.Add(this);
     }
     Mine.prototype = Object.create(PIXI.DisplayObjectContainer.prototype);
+    // Arte do graphics.xfs do GunBound (jewel1..4.img = tipos 0..3, animacoes
+    // do .epa: normal 0-19, drop 20-39, shock 40-59, damage 60-79, say 80-99;
+    // jflame1..4.img = efeito da quebra). Folhas geradas com a ancora do .img.
+    var JEWEL_META = {"jewel1":{"w":29,"h":41,"n":100,"cols":20,"ax":16,"ay":37},"jflame1":{"w":101,"h":82,"n":19,"cols":10,"ax":52,"ay":41},"jewel2":{"w":29,"h":40,"n":100,"cols":20,"ax":16,"ay":36},"jflame2":{"w":95,"h":83,"n":19,"cols":10,"ax":49,"ay":42},"jewel3":{"w":29,"h":41,"n":100,"cols":20,"ax":16,"ay":37},"jflame3":{"w":56,"h":82,"n":19,"cols":10,"ax":32,"ay":41},"jewel4":{"w":29,"h":41,"n":80,"cols":20,"ax":16,"ay":34},"jflame4":{"w":108,"h":81,"n":19,"cols":10,"ax":60,"ay":41}},
+      JEWEL_ANIMS = {
+        normal: [0, 20, !0],
+        drop: [20, 20, !0],
+        shock: [40, 20, !1],
+        damage: [60, 20, !1],
+        say: [80, 20, !1],
+      },
+      JEWEL_FRAME_MS = 50;
+    function JewelTexture(a, b) {
+      var c = JEWEL_META[a];
+      return GetTexture(
+        "/static/images/jewel/" + a + ".png?1",
+        (b % c.cols) * c.w,
+        Math.floor(b / c.cols) * c.h,
+        c.w,
+        c.h
+      );
+    }
+    function Jewel(a, b, c, d) {
+      PIXI.DisplayObjectContainer.call(this);
+      this.key = "jewel" + (c + 1);
+      this.meta = JEWEL_META[this.key];
+      this.x = a;
+      this.targetY = b;
+      this.y = void 0 === d ? b : d;
+      this.vy = 0;
+      this.spr = new PIXI.Sprite(JewelTexture(this.key, 0));
+      this.spr.position.x = -this.meta.ax;
+      this.spr.position.y = -this.meta.ay;
+      this.addChild(this.spr);
+      this.frame = -1;
+      this.Play(this.y < this.targetY ? "drop" : "normal");
+      DragonClock.Add(this);
+    }
+    Jewel.prototype = Object.create(PIXI.DisplayObjectContainer.prototype);
+    Jewel.prototype.constructor = Jewel;
+    Jewel.prototype.Play = function (a) {
+      if (this.anim == "drop" && this.y < this.targetY && a != "drop") return;
+      this.anim = a;
+      this.t = 0;
+    };
+    Jewel.prototype.FallTo = function (a, b) {
+      this.x = a;
+      b != this.targetY && ((this.targetY = b), b > this.y && this.Play("drop"));
+    };
+    Jewel.prototype.Update = function (a) {
+      if (this.y < this.targetY) {
+        // queda do .gme: +1 px/tick a cada tick
+        this.vy = Math.min(this.vy + 0.0016 * a, 1.4);
+        this.y = Math.min(this.targetY, this.y + this.vy * a);
+        this.y >= this.targetY && ((this.vy = 0), (this.anim = ""), this.Play("normal"));
+      } else this.y > this.targetY && (this.y = this.targetY);
+      var b = JEWEL_ANIMS[this.anim] || JEWEL_ANIMS.normal;
+      this.t += a;
+      var c = Math.floor(this.t / JEWEL_FRAME_MS);
+      if (c >= b[1] || b[0] + c >= this.meta.n)
+        if (b[2]) (c %= b[1]), (this.t %= b[1] * JEWEL_FRAME_MS);
+        else return this.Play("normal"), this.Update(0);
+      c = b[0] + c;
+      c != this.frame &&
+        ((this.frame = c),
+        (a = JewelTexture(this.key, c)),
+        this.spr.setTexture ? this.spr.setTexture(a) : (this.spr.texture = a));
+    };
+    Jewel.prototype.Remove = function () {
+      DragonClock.Remove(this);
+      this.parent && this.parent.removeChild(this);
+    };
+    function JewelFlame(a, b, c) {
+      PIXI.DisplayObjectContainer.call(this);
+      this.key = "jflame" + (a + 1);
+      this.meta = JEWEL_META[this.key];
+      this.x = b;
+      this.y = c - 17;
+      this.t = 0;
+      this.spr = new PIXI.Sprite(JewelTexture(this.key, 0));
+      this.spr.position.x = -this.meta.ax;
+      this.spr.position.y = -this.meta.ay;
+      this.addChild(this.spr);
+      DragonClock.Add(this);
+    }
+    JewelFlame.prototype = Object.create(PIXI.DisplayObjectContainer.prototype);
+    JewelFlame.prototype.constructor = JewelFlame;
+    JewelFlame.prototype.Update = function (a) {
+      this.t += a;
+      var b = Math.floor(this.t / 60);
+      if (b >= this.meta.n) return this.Remove();
+      a = JewelTexture(this.key, b);
+      this.spr.setTexture ? this.spr.setTexture(a) : (this.spr.texture = a);
+    };
+    JewelFlame.prototype.Remove = Jewel.prototype.Remove;
     Mine.prototype.constructor = Mine;
     Mine.prototype.Update = function (a) {
       this.y != this.targetY &&

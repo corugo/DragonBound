@@ -354,7 +354,7 @@ module.exports = class GameServer {
     });
   }
 
-  sendRoomsscore(account, page, type) {
+  sendRoomsscore(account, page, type, mode) {
     var self = this;
     var data_fin = [];
     self.getRoomsArray4(true, function (arr) {
@@ -367,7 +367,7 @@ module.exports = class GameServer {
         var snd = [Types.SERVER_OPCODE.rooms_list, data_fin];
         account.send(snd);
       }
-    });
+    }, mode);
   }
 
   run() {
@@ -683,12 +683,13 @@ module.exports = class GameServer {
     callback(data);
   }
 
-  getRoomsArray4(free, callback) {
+  getRoomsArray4(free, callback, mode) {
     var self = this;
     var data = [];
+    if (mode == null) mode = Types.GAME_MODE.SCORE;
     self.forEachRooms(function (rom) {
       if (free === true) {
-        if (rom.game_mode === Types.GAME_MODE.SCORE) {
+        if (rom.game_mode === mode) {
           data.push([
             rom.id,
             rom.title,

@@ -21,7 +21,7 @@
         console.log('gaa')
         var d = document.getElementsByTagName('script'),
           _0x539ex2 = d[d.length - 1].getAttribute('v'),
-          _arnulfover = '51',
+          _arnulfover = '52',
           _0x539ex3 = 'onreadyst',
           _0x539ex4 = 'fre',
           _0x539ex5 = 'al',
@@ -108,7 +108,7 @@
     </script>
     <!--<link rel="stylesheet" id="DragonStyle" href="/static/css/ThorBound.min.css?13211" />!-->
     <link rel="stylesheet" href="/static/css/ThorBound.min.css?10">
-    <link rel="stylesheet" href="/static/css/classicWC.css?11">
+    <link rel="stylesheet" href="/static/css/classicWC.css?12">
     <link rel="preload" as="image" href="/static/images/themes/classicWC/popup.avif">
     <meta name="viewport" content="width=device-width, initial-scale=1, minimum-scale=1, maximum-scale=1, user-scalable=no">
     <meta name="apple-mobile-web-app-capable" content="yes">
@@ -1012,6 +1012,7 @@
         <div class="NoSelect opacity_button iconMode1 Tip" id="filter_boss"><div class="wcLabel">Boss</div></div>
         <div class="NoSelect opacity_button iconMode2 Tip" id="filter_same"></div>
         <div class="NoSelect opacity_button iconMode3 Tip" id="filter_score"><div class="wcLabel">Score</div></div>
+        <div class="NoSelect opacity_button iconMode6 Tip" id="filter_jewel"><div class="wcLabel">Jewel</div></div>
         <div class="NoSelect opacity_button LobbyButton Tip" id="filter_friends"><div class="wcLabel">Amigos</div></div>
         <div class="NoSelect opacity_button LobbyButton Tip" id="filter_guild"><div class="wcLabel">Guild</div></div>
         <div class="NoSelect glow_button hide StartGame" id="buttonStart1v1">
@@ -1423,9 +1424,12 @@
             <div id="help_btn">?</div>
             <div id="game_dnd_btn" class="dnd_btn">PM <span class="pmsOnHold"></span>
             </div>
-            <div id="score_panel">
-              <div id="score_panel_a" class="whiteShadow"></div>
-              <div id="score_panel_b" class="whiteShadow"></div>
+            <div id="score_panel" class="hide">
+              <div class="spTitle"></div>
+              <div class="spRow spMy"><span>My Team</span></div>
+              <div id="score_panel_a" class="spNum"></div>
+              <div class="spRow spEnemy"><span>Enemy Team</span></div>
+              <div id="score_panel_b" class="spNum"></div>
             </div>
             <div id="GameWatchers" class="WatchersBtn"></div>
           </div>

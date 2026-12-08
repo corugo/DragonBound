@@ -339,7 +339,7 @@ module.exports = class Room {
         /*if(account.player.gm!=1)
             return false;*/
         if (self.status === Types.ROOM_STATUS.WAITING || self.status === Types.ROOM_STATUS.FULL) {
-            if (((self.player_count > 0) && self.game_mode === Types.GAME_MODE.BOSS && self.checkReady()) || ((self.player_count > 1) && self.game_mode === Types.GAME_MODE.NORMAL && self.team_a_count === self.team_b_count && self.checkReady()) || ((self.player_count > 1) && self.game_mode === Types.GAME_MODE.SAME && self.team_a_count === self.team_b_count && self.checkReady()) || ((self.player_count > 1) && self.game_mode === Types.GAME_MODE.SCORE && self.team_a_count === self.team_b_count && self.checkReady()) || ((self.player_count > 1) && self.game_mode === Types.GAME_MODE.TAG && self.team_a_count === self.team_b_count && self.checkReady()) || ((self.player_count > 0) && account.player.user_id === 1) || (self.game_mode === Types.GAME_MODE.ADUKA && (self.player_count + self.team_bots_count) > 1)) {
+            if (((self.player_count > 0) && self.game_mode === Types.GAME_MODE.BOSS && self.checkReady()) || ((self.player_count > 1) && self.game_mode === Types.GAME_MODE.NORMAL && self.team_a_count === self.team_b_count && self.checkReady()) || ((self.player_count > 1) && self.game_mode === Types.GAME_MODE.SAME && self.team_a_count === self.team_b_count && self.checkReady()) || ((self.player_count > 1) && self.game_mode === Types.GAME_MODE.SCORE && self.team_a_count === self.team_b_count && self.checkReady()) || ((self.player_count > 1) && self.game_mode === Types.GAME_MODE.TAG && self.team_a_count === self.team_b_count && self.checkReady()) || ((self.player_count > 1) && self.game_mode === Types.GAME_MODE.JEWEL && self.team_a_count === self.team_b_count && self.checkReady()) || ((self.player_count > 0) && account.player.user_id === 1) || (self.game_mode === Types.GAME_MODE.ADUKA && (self.player_count + self.team_bots_count) > 1)) {
                 self.status = Types.ROOM_STATUS.PLAYING;
                 var mlng = 0;
                 var rnmap = 0;
@@ -718,6 +718,7 @@ module.exports = class Room {
                         // /debug: volta ao modo/mapa da sala de antes
                         if (self.debugOriginal) {
                             self.game_mode = self.debugOriginal.game_mode;
+                            self.debugModo = null;
                             self.map = self.debugOriginal.map;
                             self.forced_map = self.debugOriginal.forced_map;
                             self.debugOriginal = null;

@@ -54,6 +54,9 @@ module.exports = class Game {
     this.score_points = { 0: 0, 1: 0 };
     // 4 pontos por time (nao escala com o numero de jogadores).
     this.SCORE_TEAM_POINTS = 4;
+    // Jewel: joias no chao no inicio e chance (%) do tipo 0 (a de 25).
+    this.JOIA_INICIAIS = 5;
+    this.JOIA_PCT_TIPO0 = 10;
     // Turnos entre MARCAR o ponto e voltar. No GunBound original a contagem
     // comeca no clique, nao na morte - por isso vale esperar o momento certo.
     this.SCORE_REVIVE_TURNS = 4;
@@ -107,6 +110,7 @@ module.exports = class Game {
 
         var actual_turn = self.getActualTurn();
         let shootTime = self.sumShootTime(shoot);
+        self.joiaFimDeTurno();
         acc.player.lastturn = actual_turn;
         self.UpdateUserLastTurn(acc.user_id, actual_turn);
         //	console.log({is:"final Shoot data",acc:acc,shoot:shoot,shootTime:shootTime});
@@ -197,6 +201,7 @@ module.exports = class Game {
       self.score_points[0] = self.SCORE_TEAM_POINTS;
       self.score_points[1] = self.SCORE_TEAM_POINTS;
     }
+    if (self.modoJewel()) self.joiaInicio();
     // Nos modos com bots (ex.: Aduka 4v4), spawns aleatórios pelo mapa todo, porém
     // DISTINTOS (sem sobrepor jogadores) e sem separar por time.
     var useDistinctSpawn = Types.BOT_MODES.includes(self.room.game_mode);
@@ -556,14 +561,23 @@ module.exports = class Game {
   scoreHandleDeath() {
     var self = this;
     if (!Types.SCORE_MODES.includes(self.room.game_mode)) return false;
+    // Jewel: todo mundo revive, sem saldo (a partida acaba pelo medidor).
+    var jewel = self.room.game_mode === Types.GAME_MODE.JEWEL;
     var seguiu = false;
     self.room.forPlayers(function (account) {
       if (!account || !account.player) return;
       var p = account.player;
       if (p.is_alive === 1 || p.awaiting_revive) return; // vivo ou ja no painel
       var team = p.team == 1 ? 1 : 0;
-      if (self.score_points[team] <= 0) return; // sem saldo: nao revive mais
-      self.score_points[team]--;
+      if (!jewel) {
+        if (self.score_points[team] <= 0) return; // sem saldo: nao revive mais
+        self.score_points[team]--;
+        // placar do canto + aviso "Team X life expired" (cliente: opcode dead)
+        var aviso = [Types.SERVER_OPCODE.dead, [p.position, self.score_points[0], self.score_points[1]]];
+        self.room.forPlayers(function (a) {
+          if (a && a.send && a.player && a.player.is_bot !== 1) a.send(aviso);
+        });
+      }
       p.awaiting_revive = true;
       // A contagem dos 4 turnos so comeca quando o jogador MARCA o ponto.
       p.revive_turn = null;
@@ -585,6 +599,84 @@ module.exports = class Game {
       }
     });
     return seguiu;
+  }
+
+  // ---- Modo Jewel (GunBound.gme) ------------------------------------------
+  // room.debugModo: /debug <mapa> <clima> jewel (contra o bot passivo do BOSS)
+  modoJewel() {
+    return this.room.game_mode === Types.GAME_MODE.JEWEL || this.room.debugModo === Types.GAME_MODE.JEWEL;
+  }
+
+  // Tipo da joia nova (FUN_00408470 em sequencia): cfg% -> 0, 40% -> 1,
+  // 80% -> 2, senao 3. O cfg do tipo 0 vem do servidor original e nao foi
+  // achado; 10% da' ~10/36/43/11%.
+  joiaSorteiaTipo() {
+    var r = function (pct) {
+      return Math.random() * 100 < pct;
+    };
+    if (r(this.JOIA_PCT_TIPO0)) return 0;
+    if (r(40)) return 1;
+    if (r(80)) return 2;
+    return 3;
+  }
+
+  joiaX() {
+    var m = this.map;
+    var lo = Math.max(30, m.field_left != null ? m.field_left + 30 : 30);
+    var hi = Math.min(m.w - 30, m.field_right != null ? m.field_right - 30 : m.w - 30);
+    if (hi <= lo) { lo = 0; hi = m.w - 1; }
+    return Math.floor(lo + Math.random() * (hi - lo));
+  }
+
+  joiaInicio() {
+    var self = this;
+    self.joia_medidor = { 0: 0, 1: 0 };
+    self.forcaVencedor = null;
+    self.world.joias = [];
+    self.joiasNovas = [];
+    for (var k = 0, t = 0; k < self.JOIA_INICIAIS && t < 60; t++) {
+      if (self.world.criaJoia(self.joiaX(), self.joiaSorteiaTipo())) k++;
+    }
+  }
+
+  // Fim de turno (0x4e9b30, estado 1, modo 3): uma joia cai do ceu num x
+  // aleatorio; se nao tiver chao ela some.
+  joiaFimDeTurno() {
+    var self = this;
+    if (!self.modoJewel() || self.game_endx) return;
+    var j = self.world.criaJoia(self.joiaX(), self.joiaSorteiaTipo());
+    if (j) self.joiasNovas.push(j.id);
+  }
+
+  // Quebra (0x47d870): pontos do jogador * (bonus + 100) / 100 e medidor do
+  // time += valor da joia, travado em 0; >= 100 encerra a partida.
+  joiaPontua(team, medidor, pontos, player) {
+    var self = this;
+    var g = self.joia_medidor || (self.joia_medidor = { 0: 0, 1: 0 });
+    g[team] = Math.max(0, g[team] + medidor);
+    if (player) player.joia_pontos = (player.joia_pontos || 0) + pontos;
+    if (self.forcaVencedor == null && (g[0] >= 100 || g[1] >= 100))
+      self.forcaVencedor = g[0] === g[1] ? team : g[0] > g[1] ? 0 : 1;
+    return [g[0], g[1]];
+  }
+
+  // Placar do canto (SCORE / JEWEL) para as mensagens de inicio e fim de
+  // turno. Score: v = pontos de cada time. Jewel: v = medidores, l = joias no
+  // mapa, n = as que acabaram de cair do ceu (o cliente anima a queda).
+  placarEstado() {
+    var self = this;
+    if (self.room.game_mode === Types.GAME_MODE.SCORE || self.room.debugModo === Types.GAME_MODE.SCORE)
+      return { v: [self.score_points[0], self.score_points[1]] };
+    if (!self.modoJewel() || !self.joia_medidor) return null;
+    var e = {
+      v: [self.joia_medidor[0], self.joia_medidor[1]],
+      l: self.world.joias.map(function (j) {
+        return [j.id, j.x, j.y, j.tipo];
+      }),
+      n: self.joiasNovas || [],
+    };
+    self.joiasNovas = [];
+    return e;
   }
 
   // Quantos jogadores (com bots) comecaram a partida: base do bonus de vitoria.
@@ -661,6 +753,9 @@ module.exports = class Game {
         }
       }
     });
+    // Jewel: o time que encheu o medidor vence (team_a_alive conta o time 1).
+    if (self.forcaVencedor === 0) team_a_alive = 0;
+    else if (self.forcaVencedor === 1) team_b_alive = 0;
     var win_gp = this.room.team;
     if (team_a_alive === 0) {
       //enviar win team a
@@ -853,6 +948,8 @@ module.exports = class Game {
     // na posicao final (ex.: caido na cratera de um teleguiado que so chega
     // segundos depois). A queda dele o cliente calcula quando o buraco surge.
     account.player.shot_pos = { x: x, y: y, look: look };
+    // Back Shot (620): mira passou da vertical, tiro para tras do mobile.
+    account.player._tiroCostas = anguloMira > 90;
     clearTimeout(self.turnPassClock);
     power = parseInt((power * 234) / 100);
     if (account.player.mobile == Types.MOBILE.RANDOMIZER) {
@@ -1234,6 +1331,7 @@ module.exports = class Game {
   gamePass(account, passMs) {
     let self = this;
     let actual_turn = self.getActualTurn();
+    self.joiaFimDeTurno();
     self.weather.update();
     if (self.weather.current.id == 0) self.thor.active = true;
     else self.thor.active = false;

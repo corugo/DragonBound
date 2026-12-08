@@ -6,6 +6,15 @@ var GBPhysics = require("./lib/gbPhysics");
 // detona quem passa por cima. Os 90 px do cliente (RAON_MINE_WALK_DIST) sao so
 // a distancia em que ela "acorda" na animacao.
 const MINE_RADIUS = 8;
+// Modo Jewel (OJewel, vtable 0x575888; criacao 0x43feb0, passo 0x47d870).
+// Por tipo 0..3: HP, pontos do jogador e valor no medidor do time (a moeda
+// que a criatura segura: 25 / 10 / 5 / -5). Ate 8 joias no mapa.
+const JOIA_HP = [300, 200, 100, 100];
+const JOIA_PONTOS = [100, 10, 5, 0];
+const JOIA_MEDIDOR = [25, 10, 5, -5];
+const JOIA_MAX = 8;
+// Caixa do corpo da criatura (sprite 19-21 x 38, ancora no pe).
+const JOIA_MEIA_L = 10, JOIA_ALT = 36;
 var Logger = require("./lib/logger");
 var GP = require("./lib/gpOriginal");
 var Message = require("./lib/message");
@@ -84,6 +93,9 @@ module.exports = class World {
     // Minas do Raon S2 (ORayonMine): ficam no mapa entre os turnos.
     this.mines = [];
     this.mineSeq = 0;
+    // Joias do modo Jewel: {id, x, y, tipo, hp, dano, ultimo}
+    this.joias = [];
+    this.joiaSeq = 0;
     this.chat = [];
     this.shoot_complete = null;
 
@@ -1081,6 +1093,27 @@ jumps:[],
                   shoot.gbFlight.clientPathCentro(shoot.time);
             }
 
+            // Hurricane / Boomer Shot do original (flags G+0x26d44 / G+0x26d54
+            // do .gme, lidas no FUN_004d84d0): passou por tornado / acertou
+            // voando no sentido horizontal contrario ao do disparo (vento ou
+            // bumerangue o trouxe de volta; espelho e tornado nao contam).
+            // Nao enumeravel: fica so no servidor, nao vai no pacote.
+            {
+              const vf = shoot.gbFlight || shoot.homingFlight;
+              if (vf && vf.pts && vf.pts.length && !shoot._outOfBounds) {
+                const k = Math.min(vf.pts.length - 1, Math.floor(shoot.time / 24));
+                const torn = vf.tickTornado != null && vf.tickTornado <= k;
+                const esp = vf.tickEspelho != null && vf.tickEspelho <= k;
+                const u = vf.pts[k];
+                const sx0 = vf.vel0 ? Math.sign(vf.vel0.x) : 0;
+                const sx1 = u && u.vx != null ? Math.sign(u.vx) : 0;
+                Object.defineProperty(this.shoots_data[this.shoots_complete], "voo", {
+                  value: { tornado: torn, voltou: !torn && !esp && !vf.quica && sx0 !== 0 && sx1 !== 0 && sx0 !== sx1 },
+                  enumerable: false, configurable: true, writable: true,
+                });
+              }
+            }
+
             // Segmento apenas refletido (tornado/espelho) nao dispara os efeitos
             // de fim: eles migraram para o proximo segmento em _carryEndEffects.
             // Tiro que saiu da tela tambem nao dispara: ele se perdeu, nao acertou.
@@ -1130,6 +1163,7 @@ jumps:[],
           shoots_data: self.shoots_data.slice(0),
           chat: this.chat,
           bonos: this.bonos,
+          tiroCostas: !!(self.shoots[0].account.player && self.shoots[0].account.player._tiroCostas),
         }).then((data) => {
           //	console.log({is:"world shoot compleate", data:data});
           this.shoot_complete(data.account, data.shoots_data, data.chat);
@@ -1235,6 +1269,14 @@ jumps:[],
         else if ((ang >= 70 && ang < 80) || (ang > 100 && ang <= 110))
           dar("high_angle", Types.GAMEMSG.high_ang);
       }
+      // Hurricane (618), Back Shot (620) e Boomer Shot (619): so gold, com
+      // dano do turno >= 50 (FUN_004d84d0). Boomer so se nao foi Back Shot.
+      if (danoInimigo >= GP.TIRO_ESPECIAL_MIN) {
+        const voos = (data.shoots_data || []).map((sd) => sd && sd.voo).filter(Boolean);
+        if (voos.some((v) => v.tornado)) dar("hurricane", Types.GAMEMSG.hurricane_bonus);
+        if (data.tiroCostas) dar("back_shot", Types.GAMEMSG.backshot_bonus);
+        else if (voos.some((v) => v.voltou)) dar("boomer_shot", Types.GAMEMSG.boomer_bonus);
+      }
       // 1000/2000/3000 de dano acumulado na partida.
       const id = atirador.user_id;
       const acc = this.danoPartida[id] || (this.danoPartida[id] = { dano: 0, nivel: 0 });
@@ -1335,7 +1377,11 @@ jumps:[],
     if (!sg) return;
     shoot._gmeTick = sg;
     const { X0, Y0, X1, Y1 } = sg;
-    const solido = (x, y) => self.map.IsPixel(x, y);
+    // Jewel: o projetil explode na joia (0x42a860 no loop 0x48ae70).
+    const temJoia = self.joias.length > 0;
+    const solido = temJoia
+      ? (x, y) => self.map.IsPixel(x, y) || !!self.joiaNoPonto(x, y)
+      : (x, y) => self.map.IsPixel(x, y);
     const corpo = (x, y) => self.corpoNoPonto(x, y, shoot);
     let hit = null;
     switch (shoot._varreGme) {
@@ -1770,6 +1816,95 @@ jumps:[],
     shoot._cavou = (shoot._cavou || []).concat(self.map._logCava);
     self.map._logCava = null;
     if (self.mines.length) self.minasNaExplosao(shoot);
+    if (self.joias.length) self.joiasNaExplosao(shoot);
+  }
+
+  // ---- Modo Jewel ---------------------------------------------------------
+  joiaNoPonto(x, y) {
+    for (const j of this.joias) {
+      if (j.done) continue;
+      if (Math.abs(x - j.x) <= JOIA_MEIA_L && y <= j.y && y >= j.y - JOIA_ALT) return j;
+    }
+    return null;
+  }
+
+  // Primeiro pixel solido abaixo de (x, y): onde a joia pousa. null = cai
+  // para fora do mapa.
+  joiaChao(x, y) {
+    const m = this.map;
+    if (x < 0 || x >= m.w) return null;
+    let yy = Math.max(0, Math.round(y));
+    while (yy < m.h && !m.IsPixel(x, yy + 1)) yy++;
+    return yy >= m.h ? null : yy;
+  }
+
+  // 0x43feb0(x, tipo, doCeu): HP pelo tipo; doCeu = cai de y = 0, senao
+  // pousa no 1o solido abaixo. Sem chao ela some sem pontuar.
+  criaJoia(x, tipo) {
+    if (this.joias.filter((j) => !j.done).length >= JOIA_MAX) return null;
+    x = Math.round(x);
+    // a joia nao pode nascer dentro do terreno: comeca no topo e desce
+    const y = this.joiaChao(x, 0);
+    if (y == null) return null;
+    const j = { id: ++this.joiaSeq, x: x, y: y, tipo: tipo, hp: JOIA_HP[tipo], dano: 0, ultimo: null };
+    this.joias.push(j);
+    return j;
+  }
+
+  // Explosao (0x442f20 e afins): joia dentro da elipse da cratera + 10 px
+  // (mesmo teste das minas) acumula o dano do tiro e guarda quem bateu.
+  // Depois todas caem se o chao sumiu; passou do fundo do mapa ou o dano
+  // chegou ao HP = quebra (0x47d870) e pontua para o time de quem bateu.
+  joiasNaExplosao(shoot) {
+    const self = this;
+    const bj = shoot.bunge_jc || [0, 0];
+    const slot = self.shoots_data[self.shoots_complete];
+    if (bj[1] > 0 && shoot.a && shoot.account) {
+      const rx = bj[0] > 0 ? bj[0] : bj[1], ry = bj[1], R = ry + 10;
+      const nomeGB = GBPhysics.nomeOriginalDe(shoot, Types);
+      let dm = GBPhysics.danoOriginal(nomeGB, shoot.type) || shoot.damage;
+      if (typeof dm !== "number" || !(dm > 0)) dm = 0;
+      for (const j of self.joias) {
+        if (j.done || !dm) continue;
+        const dx = ((j.x - shoot.a.x) * ry) / rx, dy = j.y - (JOIA_ALT >> 1) - shoot.a.y;
+        if (dx * dx + dy * dy < R * R) {
+          j.dano += Math.round(dm);
+          j.ultimo = shoot.account;
+          if (slot) (slot.jewels_hit = slot.jewels_hit || []).push([j.id, Math.max(0, j.hp - j.dano)]);
+        }
+      }
+    }
+    for (const j of self.joias) {
+      if (j.done) continue;
+      const y = self.joiaChao(j.x, j.y);
+      if (y == null) {
+        // caiu do mapa: o ultimo que bateu leva (0x47d870, y > altura)
+        if (j.ultimo) self.quebraJoia(j, slot);
+        else {
+          j.done = true;
+          if (slot) (slot.jewels_remove = slot.jewels_remove || []).push(j.id);
+        }
+        continue;
+      }
+      if (y !== j.y) {
+        j.y = y;
+        if (slot) (slot.jewels_move = slot.jewels_move || []).push([j.id, j.x, y]);
+      }
+      if (j.dano >= j.hp && j.ultimo) self.quebraJoia(j, slot);
+    }
+    self.joias = self.joias.filter((j) => !j.done);
+  }
+
+  quebraJoia(j, slot) {
+    j.done = true;
+    const acc = j.ultimo;
+    const p = acc && acc.player;
+    const team = p && p.team == 1 ? 1 : 0;
+    const g = this.game.joiaPontua(team, JOIA_MEDIDOR[j.tipo], JOIA_PONTOS[j.tipo], p);
+    if (slot)
+      (slot.jewels_break = slot.jewels_break || []).push([
+        j.id, j.x, j.y, j.tipo, p ? p.game_position : -1, team, g[0], g[1],
+      ]);
   }
 
   // Minas do Raon S2 diante de uma explosao (.gme):

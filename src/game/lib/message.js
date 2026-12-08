@@ -446,7 +446,7 @@ Messages.gameStart = Message.extend({
 
         this.data.push(this.room.is_s1_disabled); //is_s1_disabled
         this.data.push(this.room.event_game_room = this.room.event_game_room == 1 ? 1 : this.room.event_game_room == 2 ? 0 : this.room.event_game_room == 3 ? 0 : this.room.event_game_room == 4 ? 0 : this.room.event_game_room == 5 ? 0 : this.room.event_game_room == 6 ? 0 : this.room.event_game_room == 7 ? 0 : 0); //event_game
-        this.data.push(this.room.game_mode); //game_mode
+        this.data.push(this.room.debugModo != null ? this.room.debugModo : this.room.game_mode); //game_mode
         this.data.push(0); //score
 		this.data.push(this.room.turn_time);
 		this.data.push(0); 
@@ -454,6 +454,8 @@ Messages.gameStart = Message.extend({
         this.data.push(this.room.game.weather.client.active);
         this.data.push(this.room.game.GetNextWeatherPos());
         this.data.push(0);
+        // Jewel: {g: medidores, l: [[id, x, y, tipo]], n: ids recem-caidos}
+        this.data.push(this.room.game.placarEstado ? this.room.game.placarEstado() : null);
     },
 
     serialize: function () {
@@ -479,6 +481,8 @@ Messages.gamePlay = Message.extend({
         this.next_turn_number = next_turn_number;
         this.data = data;
         this.chat = chat;
+        var g = account.room && account.room.game;
+        this.joias = g && g.placarEstado ? g.placarEstado() : null;
         // console.log(this.account.room.game.weather.client.active)
     },
     serialize: function () {
@@ -502,7 +506,10 @@ Messages.gamePlay = Message.extend({
             self.data,
             self.player.win_gold,
 			self.account.room.game.weather.client.active,
-            self.account.room.game.GetNextWeatherPos()
+            self.account.room.game.GetNextWeatherPos(),
+            // next_hp, next_shield, flyMines, shotType, addEventLetter (cliente)
+            null, null, null, -1, null,
+            self.joias
         ]];
         if (!self._recorded) {
             self._recorded = true;
@@ -670,6 +677,7 @@ Messages.gamePass = Message.extend({
         this.player = account.player;
         this.nextplayer = nextplayer;
         this.room = room;
+        this.joias = room && room.game && room.game.placarEstado ? room.game.placarEstado() : null;
     },
     serialize: function () {
         return [
@@ -689,7 +697,8 @@ Messages.gamePass = Message.extend({
 				        this.room.game.wind_power,
 			        	(this.room.game.wind_angle + 180),
 			        	this.account.room.game.weather.client.active,
-			        	this.account.room.game.GetNextWeatherPos()
+			        	this.account.room.game.GetNextWeatherPos(),
+			        	this.joias
             ]
         ];
     }
