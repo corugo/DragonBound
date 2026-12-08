@@ -1863,9 +1863,15 @@ jumps:[],
     // assim indefinidamente (o guard shoot.is nao pega, pois cada raio e um
     // Shoot novo com is indefinido).
     if (shoot.isLightning) return;
-    if (shoot.is !== "weatherLightning") {
+    // Marca propria (nao troca shoot.is): a broca do Nak S2 depende de
+    // is === "digger" na colisao; trocar o is fazia ela explodir dentro da
+    // terra ao cruzar a coluna. No .gme a coluna so liga a flag +0xbf do
+    // projetil (0x491b00 / 0x45c800, tambem no modo broca) e o relampago cai
+    // onde ele explodir.
+    if (!shoot._climaRaio) {
       //	console.log({shoot:shoot,include:shoot.addAtEnd.includes("lightning")})
-      shoot.is = "weatherLightning";
+      shoot._climaRaio = true;
+      if (shoot.is !== "digger") shoot.is = "weatherLightning";
       shoot.addAtEnd = shoot.addAtEnd.includes("lightning")
         ? shoot.addAtEnd
         : shoot.addAtEnd.concat(["lightning"]);
@@ -1874,9 +1880,9 @@ jumps:[],
     }
   }
   _castWeatherSun(shoot, force, config) {
-    if (shoot.is !== "weatherSun") {
+    if (!shoot._climaSol) {
       const { time } = shoot;
-      shoot.is = "weatherSun";
+      shoot._climaSol = true;
       // shoot.addAtEnd	= shoot.addAtEnd.includes("sun")?shoot.addAtEnd:shoot.addAtEnd.concat(["sun"])
       let shot_step = [];
       const max_step = 10;
@@ -1902,9 +1908,9 @@ jumps:[],
     }
   }
   _castWeatherBlack(shoot, force, config) {
-    if (shoot.is !== "weatherBlack") {
+    if (!shoot._climaNegro) {
       const { time } = shoot;
-      shoot.is = "weatherBlack";
+      shoot._climaNegro = true;
       // shoot.addAtEnd	= shoot.addAtEnd.includes("black")?shoot.addAtEnd:shoot.addAtEnd.concat(["black"])
       shoot._weatherBlackAt = time * 2;
 
@@ -2063,6 +2069,9 @@ jumps:[],
     let self = this;
     if (data.addAtEnd)
       for (const add of data.addAtEnd) {
+        // Nak S2: no .gme voo e broca sao o MESMO projetil; o relampago do
+        // clima pego no ar cai so na explosao final (adddigger leva junto).
+        if (add === "lightning" && data._climaRaio && data.addAtEnd.includes("digger")) continue;
         if (add === "lightning" && self.lightningSS(data)) continue;
         for (let i = 0; i < data[add].length; i++) {
           //		console.log(`add ${add} id: ${i} at End`)
@@ -2751,7 +2760,7 @@ jumps:[],
 
   addlightning(data) {
     var self = this;
-    if (data.is === "weatherLightning") self.choqueRelampago(data);
+    if (data._climaRaio) self.choqueRelampago(data);
     var x = data.config.addx0 ? data.a.x + data.config.addx0 : data.a.x;
     var y = -1000;
     let slash = 0;
@@ -2760,7 +2769,7 @@ jumps:[],
     // x + y - t, linha t a partir do topo) e caem no primeiro pixel de
     // terreno da diagonal. O projetil nao explode (nao chama 0x43e040).
     if (
-      data.type === 1 && data.config.addx0 && data.is !== "weatherLightning" &&
+      data.type === 1 && data.config.addx0 && !data._climaRaio &&
       GBPhysics.nomeOriginalDe(data, Types) === "Lightning"
     )
     {
@@ -2796,10 +2805,10 @@ jumps:[],
       // O relampago do CLIMA e' o mesmo objeto com escala 1/2 (0x45d5d0 e
       // 0x484fb0 chamam 0x435da0(.., 2) quando o impacto cai numa coluna do
       // clima, objetos 0x1f6 testados em 0x458680): raio 14 x 10.
-      pala_bunge: data.is === "weatherLightning" ? [14, 10] : [28, 20],
+      pala_bunge: data._climaRaio ? [14, 10] : [28, 20],
       // Dano do relampago no original: bloco SS do Lightning (0x435da0 usa
       // sempre ele); o do clima e' a metade (escala 2).
-      ...(data.is === "weatherLightning"
+      ...(data._climaRaio
         ? {}
         : GBPhysics.nomeOriginalDe(data, Types) === "Lightning"
         ? { damage: GBPhysics.danoOriginal("Lightning", 2) }
@@ -2834,6 +2843,18 @@ jumps:[],
       if (v && typeof shootConfig.damage === "number") shootConfig.damage = v;
     }
     if ((shootConfig.power = "parent")) shootConfig.power = data.power;
+    // Clima pego no voo segue com a broca (no .gme e' o mesmo objeto): o
+    // relampago cai onde ela explodir e o Force/Black vale pro dano dela (o
+    // projetil do voo tem damage null). As marcas evitam aplicar de novo.
+    if (data._climaRaio) {
+      shootConfig._climaRaio = true;
+      shootConfig.addAtEnd = (shootConfig.addAtEnd || []).filter((k) => k !== "lightning").concat(["lightning"]);
+      shootConfig.lightning = data.lightning;
+    }
+    if (typeof shootConfig.damage === "number") {
+      if (data._climaSol && !shootConfig._climaSol) { shootConfig._climaSol = true; shootConfig.damage *= 1.5; }
+      if (data._climaNegro && !shootConfig._climaNegro) { shootConfig._climaNegro = true; shootConfig.damage *= 0.5; }
+    }
     // Nak S2 do original (OQuakeBullet [5] 0x491b00 / [6] 0x4928d0): ao tocar o
     // terreno entra no modo "special" no pixel do contato com vel.y / 2 e segue
     // DENTRO da terra; cada tick troca a aceleracao (gravidade/vento) por
