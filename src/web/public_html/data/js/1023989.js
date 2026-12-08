@@ -35143,8 +35143,9 @@
     }
     CShot.prototype.PlaySound = function () {
       var a = BULLET[this.shot.img];
-      if (a && a.sound && !this.shot.is_lightning && !this.shot.no_sound) {
-        var b = AudioPlay(a.sound, {
+      // sf = som de disparo do original mandado pelo servidor (tabela do .gme)
+      if (a && (this.shot.sf || a.sound) && !this.shot.is_lightning && !this.shot.no_sound) {
+        var b = AudioPlay(this.shot.sf || a.sound, {
           loop: a.soundLoop,
           when: this.shot.start.t / gSpeedAdjust,
           avoidSameStart: !0,
@@ -35272,7 +35273,8 @@
       if (this.shot.start.t) {
         if (a < this.shot.start.t) return;
         a -= this.shot.start.t;
-        if (!this.created_div) return this.CreateDiv();
+        // cria e ja posiciona no mesmo tick (antes ficava 1 quadro sem sprite)
+        if (!this.created_div) this.CreateDiv();
       }
       var b = BULLET[this.shot.img];
       if (b && b.slow) {
@@ -36978,6 +36980,13 @@
       var e = this,
         f = this;
       a.hole && PreloadExplode(a.exp, !0);
+      // Estagios do turno (sapo do Frog, robo/mina do Raon, troca de
+      // sprite) chegam juntos com o 1o tiro: carrega as texturas ja.
+      null != a.img && PreloadBullet(a.img);
+      a.sf && g_dragonAudio.PreloadAudios(a.sf);
+      a.se && "-" != a.se && g_dragonAudio.PreloadAudios(a.se);
+      a.change && null != a.change.img && PreloadBullet(a.change.img);
+      a.change && null != a.change.exp && PreloadExplode(a.change.exp, !0);
       this.number_of_shots++;
       var h = 1 < this.queue.length;
       b = this.dragon2d.CreateShot(a, b, void 0, c, h);
@@ -37007,7 +37016,7 @@
               h = a.hole[2],
               k = a.hole[3];
             0 < h && 0 < k && f.dragon2d.ground.AddGroundHole(b, e, h, k);
-            f.dragon2d.CreateExplode(a.exp, b, e);
+            f.dragon2d.CreateExplode(a.exp, b, e, a.se);
             if (OPTIONS.anim)
               for (
                 f.dragon2d.Shake(), k = Math.round((h * k) / 250), h = 0;
@@ -37868,8 +37877,8 @@
       AudioPlay(AUDIO_USE_ITEM);
       AudioPlay(AUDIO_BBP_PETSKILL);
     };
-    DangerBound.prototype.CreateExplode = function (a, b, c) {
-      CreateExplode(a, b, c);
+    DangerBound.prototype.CreateExplode = function (a, b, c, d) {
+      CreateExplode(a, b, c, d);
     };
     DangerBound.prototype.ScoreLifeExpired = function (a, b, c) {
       ChatReceived(
@@ -39879,7 +39888,7 @@
                         !e.flip,
                         LOOP_NORMAL,
                         0,
-                        7
+                        8
                       )),
                   (e.foreground_n = a))
                 : b.type == AVATAR_TYPE_EXITEM &&
@@ -39987,7 +39996,9 @@
             this.flip,
             LOOP_NORMAL,
             0,
-            3,
+            // Como no gme (passes Avata -> Character), o mobile cobre o
+            // avatar (flag 2, head 3/5, body 4, eyes 6); foreground 8 acima.
+            7,
             !1,
             !1,
             void 0,
@@ -40341,7 +40352,7 @@
       }
       return a;
     };
-    function CreateExplode(a, b, c) {
+    function CreateExplode(a, b, c, snd) {
       if ((a = EXPLODES[a]) && a.file) {
         var d =
           -1 == a.file.indexOf("/") ? "explodes/" + a.file + ".png" : a.file;
@@ -40359,15 +40370,24 @@
           20,
           !0
         );
-        a.sound &&
-          AudioPlay(a.sound, {
+        // snd = som de explosao do original mandado pelo servidor ("-" = mudo)
+        (snd ? "-" != snd : a.sound) &&
+          AudioPlay(snd || a.sound, {
             avoidSameStart: !0,
           });
       }
     }
     var g_preloaded = {};
     function PreloadImage(a) {
-      g_preloaded[a] || ((g_preloaded[a] = !0), (new Image().src = a));
+      if (g_preloaded[a]) return;
+      g_preloaded[a] = !0;
+      // Textura do PIXI criada ja (carrega e decodifica antes do 1o uso):
+      // so aquecer o cache HTTP deixava o sprite em branco na troca de
+      // estagio (ex.: tiro -> sapo do Frog) enquanto a textura carregava.
+      try {
+        if ("undefined" != typeof PIXI && "function" == typeof GetTexture) return void GetTexture(a);
+      } catch (e) {}
+      new Image().src = a;
     }
     function PreloadExplode(a, b) {
       var c = EXPLODES[a];
@@ -43275,7 +43295,44 @@
       lim < R && L < lim && (R = 2 * c - L);
       return Math.round(RadToAngle(Math.atan2(R - L, W)));
     };
+    // Borda da cratera do GunBound original (0x447ae0 -> 0x4482e0): depois de
+    // cavar a elipse (raio y = d, raio x = c), escurece o anel ate o raio y
+    // d + 3 (raio x = (d + 3) * c / d, mesma proporcao B/100) dividindo cada
+    // canal do pixel RGB565 por 4: (p & 0xe79c) >> 2. Antes: anel 1 <= k < 1.2
+    // (largura proporcional ao raio) e canal / 2, borda mais clara que no gme.
+    // O miolo e' apagado depois pelo AddGroundHole, entao basta escurecer a
+    // elipse externa inteira.
+    function GBBordaCratera(g, a, b, c, d) {
+      if (!(c > 0 && d > 0) || !g.imageData) return;
+      var D = d + 3,
+        C = (D * c) / d,
+        M = C * C,
+        N = D * D,
+        w = g.w,
+        hh = g.h,
+        px = g.imageData.data,
+        y0 = Math.max(0, Math.floor(b - D)),
+        y1 = Math.min(hh - 1, Math.ceil(b + D)),
+        x0 = Math.max(0, Math.floor(a - C)),
+        x1 = Math.min(w - 1, Math.ceil(a + C)),
+        x,
+        y,
+        i,
+        dx,
+        dy;
+      for (y = y0; y <= y1; y++)
+        for (dy = y - b, x = x0; x <= x1; x++)
+          if (((dx = x - a), (dx * dx) / M + (dy * dy) / N <= 1)) {
+            i = 4 * (y * w + x);
+            if (!px[i + 3]) continue;
+            px[i] = (px[i] & 248) >> 2;
+            px[i + 1] = (px[i + 1] & 252) >> 2;
+            px[i + 2] = (px[i + 2] & 248) >> 2;
+          }
+    }
+    window.GBBordaCratera = GBBordaCratera;
     CGround.prototype.AddGroundHole = function (a, b, c, d) {
+      GBBordaCratera(this, a, b, c, d);
       var e,
         f,
         h,
@@ -43298,8 +43355,6 @@
               (p = e),
               (q = c),
               (h = b - h),
-              this.AddGroundShadowColumn(p, q, h),
-              0 != f && ((p = a - f), this.AddGroundShadowColumn(p, q, h)),
               1.2 <= k && r)
             )
               break;
@@ -43472,7 +43527,9 @@
       this.look = DIR_LEFT;
       this.minang = a[START_GAME_PLAYER.minang];
       this.maxang = a[START_GAME_PLAYER.maxang];
-      this.ang = random(this.minang, this.maxang);
+      // gme (0x420a40): a mira comeca no meio da faixa cheia do S1,
+      // trunc((max - min) / 2) + min (antes: sorteada na faixa).
+      this.ang = Math.trunc((this.maxang - this.minang) / 2) + this.minang;
       this.team = 0 === a[START_GAME_PLAYER.n] % 2 ? "A" : "B";
       this.hp = this.maxhp = a[START_GAME_PLAYER.hp];
       this.shield = this.maxshield = a[START_GAME_PLAYER.shield];
@@ -44725,6 +44782,27 @@
         b();
         AudioPlay(AUDIO_BUTTON_SELECT2);
       });
+      // Pre-carrega as sheets dos mobiles selecionaveis e o retrato do WC:
+      // antes so baixavam ao abrir a janela e ela aparecia vazia por um tempo.
+      // As Image ficam guardadas para o navegador manter a imagem decodificada.
+      // (roda logo apos o carregamento inicial, para nao disputar banda com ele)
+      setTimeout(function () {
+        try {
+        var imgs = (window.g_mobsel_imgs = window.g_mobsel_imgs || {}),
+          urls = [STATIC_DIR + "images/season4/ready_mobile_selected.png?10"];
+        for (var i = 0; i < SELECTABLE_MOBILES.length; i++) {
+          var mo = MOBILES[SELECTABLE_MOBILES[i]];
+          if (!mo) continue;
+          var fn = mo.epa && mo.epa.file ? mo.epa.file : mo.file;
+          if (!fn) continue;
+          fn.includes("/") || (fn = "mobiles/" + fn + ".png");
+          urls.push(-1 == fn.indexOf(":") ? STATIC_DIR + "images/" + fn : fn);
+        }
+        for (i = 0; i < urls.length; i++)
+          imgs[urls[i]] ||
+            ((imgs[urls[i]] = new Image()), (imgs[urls[i]].src = urls[i]));
+        } catch (e) {}
+      }, 1500);
       $("#roomButtonMobile").click(function () {
         AudioPlay(AUDIO_BUTTON_SELECT2);
         b();
@@ -52243,9 +52321,12 @@
               (this.world.mines[b].Fly(), (this.world.mines[b] = void 0));
       }
     };
-    Dragon2D.prototype.CreateExplode = function (a, b, c) {
+    Dragon2D.prototype.CreateExplode = function (a, b, c, snd) {
       if ((a = EXPLODES[a]) && a.file) {
-        a.sound && AudioPlay(a.sound);
+        // snd = som de explosao do original mandado pelo servidor ("-" = mudo)
+        "string" == typeof snd
+          ? "-" != snd && AudioPlay(snd)
+          : a.sound && AudioPlay(a.sound);
         var d =
           -1 == a.file.indexOf("/")
             ? "explodes/" + (a.fileS || a.file) + ".png"
@@ -53376,7 +53457,8 @@
       if (this.shot.start.t) {
         if (a < this.shot.start.t) return;
         a -= this.shot.start.t;
-        if (!this.created_div) return this.CreateDiv();
+        // cria e ja posiciona no mesmo tick (antes ficava 1 quadro sem sprite)
+        if (!this.created_div) this.CreateDiv();
       }
       var b = BULLET[this.shot.img];
       if (b && b.slow) {
@@ -54059,6 +54141,7 @@
       return Math.round(RadToAngle(Math.atan2(R - L, W)));
     };
     Ground2.prototype.AddGroundHole = function (a, b, c, d) {
+      GBBordaCratera(this, a, b, c, d);
       var e,
         f,
         h,
@@ -54081,8 +54164,6 @@
               (p = e),
               (q = c),
               (h = b - h),
-              this.AddGroundShadowColumn(p, q, h),
-              0 != f && ((p = a - f), this.AddGroundShadowColumn(p, q, h)),
               1.2 <= k && r)
             )
               break;
@@ -54387,7 +54468,9 @@
       this.team = this.n % 2 ? TEAM_B : TEAM_A;
       this.delay = this.delay_before = 0;
       this.is_alive = !0;
-      this.ang = random(this.minang, this.maxang);
+      // gme (0x420a40): a mira comeca no meio da faixa cheia do S1,
+      // trunc((max - min) / 2) + min (antes: sorteada na faixa).
+      this.ang = Math.trunc((this.maxang - this.minang) / 2) + this.minang;
       this.body = this.ground.GetAngle(this.x, this.y, this.gbmove && this.gbmove[0], this.gbmove && this.gbmove[1]);
       this.maxhp = this.hp;
       this.maxshield = this.shield;
@@ -55415,6 +55498,10 @@
       this.ion && this.removeChild(this.ion);
       b = a.epa && a.epa.file ? a.epa.file : a.file;
       b.includes("/") || (b = "mobiles/" + b + ".png");
+      // gme (0x4ddf5c..): todas as pecas do avatar (AvataTexture) sao
+      // desenhadas antes do mobile (CharacterTexture), entao o mobile cobre
+      // as pernas do avatar; so os efeitos do avatar (foreground, z 7) ficam
+      // por cima. Antes: z 3, abaixo do corpo (4) e dos olhos (6).
       this.mobile = new AnimatedSprite(
         b,
         a.graphics,
@@ -55423,7 +55510,7 @@
         ANIMATIONS_FPS,
         this.flip,
         LOOP_NORMAL,
-        3,
+        6.5,
         !1,
         !1,
         !1,

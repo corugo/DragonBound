@@ -1082,6 +1082,7 @@ Types.MOBILES = [
   {
     delay: 525, // characterdata (gme); era 510
     name: "Armor",
+    delay_rate: 12, // characterdata (gitz)
     file: "armor",
     player_x: 17,
     player_y: -28,
@@ -1101,7 +1102,7 @@ Types.MOBILES = [
       ],
       [
         {
-          delay: 470, // characterdata (gme); era 430
+          delay: 455, // characterdata (gitz); R_7 470, era 430
           addtime: 0,
           damage: 140,
           pala_bunge: [34, 24],
@@ -1122,7 +1123,7 @@ Types.MOBILES = [
       ],
       [
         {
-          delay: 800,
+          delay: 950, // characterdata (gitz); era 800
           addtime: 0,
           damage: 400,
           pala_bunge: [90, 62],
@@ -1157,10 +1158,11 @@ Types.MOBILES = [
   {
     delay: 490,
     name: "Ice",
+    delay_rate: 13, // characterdata (gitz)
     file: "ice",
     player_x: -5,
     player_y: -40,
-    hp: 1200,
+    hp: 1300, // characterdata (gitz); era 1200
     shoots: [
       [
         {
@@ -1188,7 +1190,7 @@ Types.MOBILES = [
       ],
       [
         {
-          delay: 800,
+          delay: 850, // characterdata (gitz); era 800
           addtime: 0,
           damage: 300,
           pala_bunge: [90, 62],
@@ -1217,14 +1219,15 @@ Types.MOBILES = [
   {
     delay: 510,
     name: "Aduka",
+    delay_rate: 12, // characterdata (gitz)
     file: "aduka",
     player_x: -7,
     player_y: -24,
-    hp: 1000,
+    hp: 1080, // characterdata (gitz); era 1000
     shoots: [
       [
         {
-          delay: 250,
+          delay: 260, // characterdata (gitz); era 250
           addtime: 0,
           damage: 160,
           pala_bunge: [40, 38],
@@ -1237,7 +1240,7 @@ Types.MOBILES = [
       [
         {
           delay: 400,
-          addtime: 200,
+          addtime: 0, // gme 0x46ca30: quadros 2/6/11 do disparo (48 ms cada)
           damage: null,
 
           image: Types.BULLETS.ADUKA2,
@@ -1254,7 +1257,7 @@ Types.MOBILES = [
           ],
         },
         {
-          addtime: 400,
+          addtime: 192,
           damage: null,
 
           image: Types.BULLETS.ADUKA2,
@@ -1271,7 +1274,7 @@ Types.MOBILES = [
           ],
         },
         {
-          addtime: 600,
+          addtime: 432,
           damage: null,
 
           image: Types.BULLETS.ADUKA2,
@@ -1290,7 +1293,7 @@ Types.MOBILES = [
       ],
       [
         {
-          delay: 800,
+          delay: 810, // characterdata (gitz); era 800
           addtime: 0,
           damage: null,
           pala_bunge: [20, 10],
@@ -1333,16 +1336,17 @@ Types.MOBILES = [
   {
     delay: 480, // characterdata (gme); era 500
     name: "Lightning",
+    delay_rate: 11, // characterdata (gitz)
     file: "lightning",
     player_x: 3,
     player_y: -37,
-    hp: 760,
+    hp: 780, // characterdata (gitz); era 760
     shield: 220,
-    shield_regen: 20,
+    shield_regen: 35, // characterdata (gitz); era 20
     shoots: [
       [
         {
-          delay: 250, // characterdata (gme); era 200
+          delay: 200, // characterdata (gitz); R_7 250
           addtime: 0,
           damage: 150,
           pala_bunge: [null, null],
@@ -1435,15 +1439,16 @@ Types.MOBILES = [
   {
     delay: 520,
     name: "Bigfoot",
+    delay_rate: 12, // characterdata (gitz)
     file: "bigfoot",
     player_x: 5,
     player_y: -32,
-    hp: 1100,
+    hp: 1050, // characterdata (gitz); era 1100
     shoots: [
       [
         {
-          delay: 250,
-          addtime: 0,
+          delay: 280, // characterdata (gitz); era 250
+          addtime: 0, // gme 0x4892d0: quadros 3/7/12/17 do disparo (48 ms cada)
           damage: 40,
           pala_bunge: [39, 22],
           image: Types.BULLETS.BIGFOOT1,
@@ -1452,7 +1457,7 @@ Types.MOBILES = [
           friccion: 0,
         },
         {
-          addtime: 100,
+          addtime: 192,
           damage: 40,
           pala_bunge: [39, 22],
           image: Types.BULLETS.BIGFOOT1,
@@ -1466,7 +1471,7 @@ Types.MOBILES = [
           },
         },
         {
-          addtime: 200,
+          addtime: 432,
           damage: 40,
           pala_bunge: [39, 22],
           image: Types.BULLETS.BIGFOOT1,
@@ -1480,7 +1485,7 @@ Types.MOBILES = [
           },
         },
         {
-          addtime: 300,
+          addtime: 672,
           damage: 40,
           pala_bunge: [39, 22],
           image: Types.BULLETS.BIGFOOT1,
@@ -1497,7 +1502,7 @@ Types.MOBILES = [
       [
         {
           delay: 400,
-          addtime: 0,
+          addtime: 0, // gme 0x4892d0: 3 no quadro 6 e 3 no quadro 10
           damage: 44,
           pala_bunge: [38, 22],
           image: Types.BULLETS.BIGFOOT2,
@@ -1532,7 +1537,7 @@ Types.MOBILES = [
           },
         },
         {
-          addtime: 100,
+          addtime: 192,
           damage: 44,
           pala_bunge: [38, 22],
           image: Types.BULLETS.BIGFOOT2,
@@ -1541,7 +1546,7 @@ Types.MOBILES = [
           friccion: 0,
         },
         {
-          addtime: 100,
+          addtime: 192,
           damage: 44,
           pala_bunge: [38, 22],
           image: Types.BULLETS.BIGFOOT2,
@@ -1554,7 +1559,7 @@ Types.MOBILES = [
           },
         },
         {
-          addtime: 100,
+          addtime: 192,
           damage: 44,
           pala_bunge: [38, 22],
           image: Types.BULLETS.BIGFOOT2,
@@ -1569,8 +1574,8 @@ Types.MOBILES = [
       ],
       [
         {
-          delay: 800,
-          addtime: 0,
+          delay: 840, // characterdata (gitz); era 800
+          addtime: 0, // gme 0x4892d0: quadros 3/5/7/9/12/15/17/19 do disparo
           damage: 42,
           pala_bunge: [39, 22],
           image: Types.BULLETS.BIGFOOTSS,
@@ -1580,7 +1585,7 @@ Types.MOBILES = [
           friccion: 0,
         },
         {
-          addtime: 50,
+          addtime: 96,
           damage: 42,
           pala_bunge: [39, 22],
           image: Types.BULLETS.BIGFOOTSS,
@@ -1593,7 +1598,7 @@ Types.MOBILES = [
           },
         },
         {
-          addtime: 100,
+          addtime: 192,
           damage: 42,
           pala_bunge: [39, 22],
           image: Types.BULLETS.BIGFOOTSS,
@@ -1606,7 +1611,7 @@ Types.MOBILES = [
           },
         },
         {
-          addtime: 150,
+          addtime: 288,
           damage: 42,
           pala_bunge: [39, 22],
           image: Types.BULLETS.BIGFOOTSS,
@@ -1619,7 +1624,7 @@ Types.MOBILES = [
           },
         },
         {
-          addtime: 200,
+          addtime: 432,
           damage: 42,
           pala_bunge: [39, 22],
           image: Types.BULLETS.BIGFOOTSS,
@@ -1631,7 +1636,7 @@ Types.MOBILES = [
           },
         },
         {
-          addtime: 250,
+          addtime: 576,
           damage: 42,
           pala_bunge: [39, 22],
           image: Types.BULLETS.BIGFOOTSS,
@@ -1644,7 +1649,7 @@ Types.MOBILES = [
           },
         },
         {
-          addtime: 300,
+          addtime: 672,
           damage: 42,
           pala_bunge: [39, 22],
           image: Types.BULLETS.BIGFOOTSS,
@@ -1657,7 +1662,7 @@ Types.MOBILES = [
           },
         },
         {
-          addtime: 350,
+          addtime: 768,
           damage: 42,
           pala_bunge: [39, 22],
           image: Types.BULLETS.BIGFOOTSS,
@@ -1672,8 +1677,8 @@ Types.MOBILES = [
       ],
     ],
     graphics: [[76, 47, 28, 42]],
-    minang: 18,
-    maxang: 40,
+    minang: 8, // characterdata (gitz); era 18
+    maxang: 50, // characterdata (gitz); era 40
     ax: 88,
     ay: 0.74,
     bx: 0 /* 0 */,
@@ -1688,12 +1693,13 @@ Types.MOBILES = [
   {
     delay: 490, // characterdata campo 28; era 520,
     name: "J.D",
+    delay_rate: 13, // characterdata (gitz)
     file: "jd",
     player_x: 11,
     player_y: -34,
-    hp: 750,
-    shield: 250,
-    shield_regen: 30,
+    hp: 700, // characterdata (gitz); era 750
+    shield: 290, // characterdata (gitz); era 250
+    shield_regen: 35, // characterdata (gitz); era 30
     shoots: [
       [
         {
@@ -1709,7 +1715,7 @@ Types.MOBILES = [
       ],
       [
         {
-          delay: 330, // characterdata campo 31; era 400
+          delay: 400, // characterdata (gitz); R_7 330
           addtime: 0,
           damage: 250,
           pala_bunge: [59, 40],
@@ -1753,12 +1759,13 @@ Types.MOBILES = [
   {
     delay: 480,
     name: "A.Sate",
+    delay_rate: 11, // characterdata (gitz)
     file: "asate",
     player_x: 13,
     player_y: -30,
-    hp: 760,
-    shield: 220,
-    shield_regen: 20,
+    hp: 750, // characterdata (gitz); era 760
+    shield: 300, // characterdata (gitz); era 220
+    shield_regen: 35, // characterdata (gitz); era 20
     shoots: [
       [
         {
@@ -1942,6 +1949,7 @@ Types.MOBILES = [
   {
     delay: 550,
     name: "Knight",
+    delay_rate: 14, // characterdata (gitz)
     file: "knight",
     player_x: -6,
     player_y: -38,
@@ -2438,10 +2446,11 @@ Types.MOBILES = [
   {
     delay: 510, // characterdata (gme); era 520
     name: "Nak",
+    delay_rate: 12, // characterdata (gitz)
     file: "nak",
     player_x: -5,
     player_y: -26,
-    hp: 1100,
+    hp: 1080, // characterdata (gitz); era 1100
     shoots: [
       [
         {
@@ -2457,7 +2466,7 @@ Types.MOBILES = [
       ],
       [
         {
-          delay: 400,
+          delay: 430, // characterdata (gitz); era 400
           addtime: 0,
           damage: null,
           pala_bunge: [null, null],
@@ -2474,7 +2483,9 @@ Types.MOBILES = [
               pala_bunge: [38, 41],
               explode: Types.EXPLODE.NAK2,
               image: Types.BULLETS.NAK2UG,
-              canPlayerCollide: false,
+              // gme OQuakeBullet [5] 0x491b00: no modo broca (+0x344 = 1) a
+              // varredura testa os corpos (0x458380) e explode ao tocar um.
+              canPlayerCollide: true,
               canMapCollide: false,
               weight: -360,
               power: "parent",
@@ -2484,7 +2495,7 @@ Types.MOBILES = [
       ],
       [
         {
-          delay: 800,
+          delay: 700, // characterdata (gitz); era 800
           addtime: 100,
           damage: 250,
           pala_bunge: [60, 63],
@@ -2498,8 +2509,8 @@ Types.MOBILES = [
       ],
     ],
     graphics: [[51, 33, 23, 30]], //scavenge
-    minang: 130,
-    maxang: 170,
+    minang: 125, // characterdata (gitz); era 130
+    maxang: 175, // characterdata (gitz); era 170
     ax: 82,
     ay: 0.867,
     bx: 0 /* 0 */,
@@ -2514,14 +2525,15 @@ Types.MOBILES = [
   {
     delay: 490,
     name: "Trico",
+    delay_rate: 11, // characterdata (gitz)
     file: "dino",
     player_x: -5,
     player_y: -41,
-    hp: 1100,
+    hp: 1250, // characterdata (gitz); era 1100
     shoots: [
       [
         {
-          delay: 250,
+          delay: 255, // characterdata (gitz); era 250
           addtime: 0,
           damage: 127,
           pala_bunge: [45, 35],
@@ -2565,7 +2577,7 @@ Types.MOBILES = [
       ],
       [
         {
-          delay: 800,
+          delay: 870, // characterdata (gitz); era 800
           addtime: 0,
           damage: 481,
           pala_bunge: [73, 55],
@@ -2594,16 +2606,17 @@ Types.MOBILES = [
   {
     delay: 490, // characterdata (gme); era 500
     name: "Mage",
+    delay_rate: 13, // characterdata (gitz)
     file: "mage",
     player_x: 4,
     player_y: -36,
-    hp: 760,
-    shield: 220,
-    shield_regen: 20,
+    hp: 700, // characterdata (gitz); era 760
+    shield: 290, // characterdata (gitz); era 220
+    shield_regen: 35, // characterdata (gitz); era 20
     shoots: [
       [
         {
-          delay: 250,
+          delay: 210, // characterdata (gitz); era 250
           addtime: 0,
           damage: 180,
           pala_bunge: [56, 34],
@@ -2615,7 +2628,7 @@ Types.MOBILES = [
       ],
       [
         {
-          delay: 400,
+          delay: 340, // characterdata (gitz); era 400
           addtime: 0,
           damage: 134,
           pala_bunge: [48, 27],
@@ -2638,7 +2651,7 @@ Types.MOBILES = [
       ],
       [
         {
-          delay: 800,
+          delay: 735, // characterdata (gitz); era 800
           addtime: 0,
           damage: 330,
           pala_bunge: [54, 30],
@@ -2671,11 +2684,11 @@ Types.MOBILES = [
     file: "turtle",
     player_x: -1,
     player_y: -35,
-    hp: 950,
+    hp: 1030, // characterdata (gitz); era 950
     shoots: [
       [
         {
-          delay: 250,
+          delay: 265, // characterdata (gitz); era 250
           addtime: 0,
           damage: 150,
           pala_bunge: [56, 34],
@@ -2710,7 +2723,7 @@ Types.MOBILES = [
       ],
       [
         {
-          delay: 800,
+          delay: 840, // characterdata (gitz); era 800
           addtime: 0,
           damage: 100,
           pala_bunge: [50, 40],
@@ -2785,7 +2798,7 @@ Types.MOBILES = [
     ],
     graphics: [[49, 48, 26, 46]],
     minang: 25,
-    maxang: 50,
+    maxang: 55, // characterdata (gitz); era 50
     ax: 73.5,
     ay: 0.74,
     bx: 0 /* 0 */, //resistencia viento???
@@ -2800,14 +2813,15 @@ Types.MOBILES = [
   {
     delay: 480,
     name: "Boomer",
+    delay_rate: 11, // characterdata (gitz)
     file: "boomer",
     player_x: 9,
     player_y: -25,
-    hp: 1000,
+    hp: 1200, // characterdata (gitz); era 1000
     shoots: [
       [
         {
-          delay: 250,
+          delay: 260, // characterdata (gitz); era 250
           addtime: 0,
           damage: 160, // 270
           pala_bunge: [35, 25], // 28
@@ -2820,7 +2834,7 @@ Types.MOBILES = [
       [
         {
           delay: 400,
-          addtime: 0,
+          addtime: 0, // gme 0x45ae40: quadros 8/10/12/14 do disparo
           damage: 82, // 100
           pala_bunge: [35, 25], // 32
           image: Types.BULLETS.BOOMER12,
@@ -2829,7 +2843,7 @@ Types.MOBILES = [
           friccion: 0,
         },
         {
-          addtime: 100,
+          addtime: 96,
           damage: 82, // 100
           pala_bunge: [35, 25], // 32
           image: Types.BULLETS.BOOMER12,
@@ -2838,7 +2852,7 @@ Types.MOBILES = [
           friccion: 0,
         },
         {
-          addtime: 200,
+          addtime: 192,
           damage: 82, // 100
           pala_bunge: [35, 25], // 32
           image: Types.BULLETS.BOOMER12,
@@ -2847,7 +2861,7 @@ Types.MOBILES = [
           friccion: 0,
         },
         {
-          addtime: 300,
+          addtime: 288,
           damage: 82, // 100
           pala_bunge: [35, 25],
 
@@ -3060,12 +3074,13 @@ Types.MOBILES = [
     ],
   },
   {
-    delay: 490, // characterdata campo 28 (sem ele o delay do turno virava NaN)
+    delay: 500, // characterdata (gitz); era 490
     name: "Grub",
+    delay_rate: 11, // characterdata (gitz)
     file: "grub",
     player_x: 5,
     player_y: -33,
-    hp: 1000,
+    hp: 1080, // characterdata (gitz); era 1000
     explodes: [Types.EXPLODE.GRUB1, Types.EXPLODE.GRUB2, Types.EXPLODE.GRUBSS],
     bullets: [Types.BULLETS.GRUB1, Types.BULLETS.GRUB2, Types.BULLETS.GRUBSS],
     // GunBound original (characterdata rec 12; disparo 0x474680): S1 1 OBullet
@@ -3087,7 +3102,7 @@ Types.MOBILES = [
         },
       ],
       [0, 1, 2, 3].map((i) => ({
-        ...(i === 0 ? { delay: 400 } : {}),
+        ...(i === 0 ? { delay: 480 } : {}), // characterdata (gitz); era 400
         addtime: 0,
         damage: 92,
         pala_bunge: [22, 19],
@@ -3112,8 +3127,8 @@ Types.MOBILES = [
       ],
     ],
     graphics: [[80, 72, 33, 41]],
-    minang: 30,
-    maxang: 60,
+    minang: 25, // characterdata (gitz); era 30
+    maxang: 65, // characterdata (gitz); era 60
     ax: 61.0,
     ay: 0.65,
     bx: 0 /* 0 */,
@@ -3127,6 +3142,7 @@ Types.MOBILES = [
   {
     delay: 550,
     name: "Dragon",
+    delay_rate: 13, // characterdata (gitz)
     file: "dragon2",
     player_x: 14,
     player_y: -41,
@@ -3150,7 +3166,7 @@ Types.MOBILES = [
         // vem de lib/gunboundDados.js). Dano total mantido (6 x 90 = 540).
         {
           delay: 400,
-          addtime: 0,
+          addtime: 0, // gme 0x470640: quadros 1/6/11/16 do disparo
           damage: 135,
           pala_bunge: [40, 30],
           image: Types.BULLETS.DRAGON2_2,
@@ -3159,7 +3175,7 @@ Types.MOBILES = [
           friccion: 0, // A+1, F+50
         },
         {
-          addtime: 0,
+          addtime: 240,
           damage: 135,
           pala_bunge: [40, 30],
           image: Types.BULLETS.DRAGON2_2,
@@ -3168,7 +3184,7 @@ Types.MOBILES = [
           friccion: 0, // A+1, F-50
         },
         {
-          addtime: 100,
+          addtime: 480,
           damage: 135,
           pala_bunge: [40, 30],
           image: Types.BULLETS.DRAGON2_2,
@@ -3177,7 +3193,7 @@ Types.MOBILES = [
           friccion: 0, // A-1, F+50
         },
         {
-          addtime: 100,
+          addtime: 720,
           damage: 135,
           pala_bunge: [40, 30],
           image: Types.BULLETS.DRAGON2_2,
@@ -3287,16 +3303,17 @@ Types.MOBILES = [
   {
     delay: 500,
     name: "Raon Launcher",
+    delay_rate: 12, // characterdata (gitz)
     file: "raon",
     player_x: 15,
     player_y: -27,
-    hp: 1000,
+    hp: 1080, // characterdata (gitz); era 1000
     shoots: [
       [
         // Composicao do GunBound original: 1 reto + 2 ORayonLaser (fases 0 e
         // 180) oscilando 13 px em volta dele. Dano total do tiro mantido (150).
         {
-          delay: 250,
+          delay: 260, // characterdata (gitz); era 250
           addtime: 0,
           damage: 50,
           pala_bunge: [58, 58],
@@ -3328,7 +3345,7 @@ Types.MOBILES = [
       ],
       [
         {
-          delay: 440, // characterdata (gme); era 400
+          delay: 460, // characterdata (gme); era 400
           addtime: 0,
           damage: 240,
           pala_bunge: [0],
@@ -3348,7 +3365,7 @@ Types.MOBILES = [
         },
         {
           delay: 0,
-          addtime: 100,
+          addtime: 0, // gme 0x497180: os 2 no quadro 11 do disparo
           damage: 240,
           pala_bunge: [0],
           image: Types.BULLETS.RAON2,
@@ -3368,7 +3385,7 @@ Types.MOBILES = [
       ],
       [
         {
-          delay: 800,
+          delay: 820, // characterdata (gitz); era 800
           addtime: 0,
           damage: 400,
           pala_bunge: [0, 0],
@@ -3427,13 +3444,15 @@ Types.MOBILES = [
   {
     delay: 500,
     name: "Frog",
+    hp: 1100, // characterdata (gitz)
+    delay_rate: 12, // characterdata (gitz)
     file: "Frog2D",
     player_x: 18,
     player_y: -28,
     shoots: [
       [
         {
-          delay: 270, // characterdata (gme); era 250
+          delay: 350, // characterdata (gme); era 250
           addtime: 0,
           damage: 140,
           pala_bunge: [null, null],
@@ -3446,7 +3465,7 @@ Types.MOBILES = [
             {
               damage: 75,
               pala_bunge: [38, 38],
-              addtime: 200,
+              addtime: 0, // gme: o sapo nasce no tick do impacto (era 200: sumia 200 ms)
               dir: 1,
               image: Types.BULLETS.FROG12_WALKER,
               explode: Types.EXPLODE.MAGE1,
@@ -3456,7 +3475,7 @@ Types.MOBILES = [
       ],
       [
         {
-          delay: 270, // characterdata (gme); era 400
+          delay: 350, // characterdata (gme); era 400
           addtime: 0,
           damage: 140,
           pala_bunge: [null, null],
@@ -3469,7 +3488,7 @@ Types.MOBILES = [
             {
               damage: 75,
               pala_bunge: [38, 38],
-              addtime: 200,
+              addtime: 0, // gme: o sapo nasce no tick do impacto (era 200: sumia 200 ms)
               dir: -1,
               image: Types.BULLETS.FROG12_WALKER,
               explode: Types.BULLETS.FROG2,
@@ -3493,7 +3512,7 @@ Types.MOBILES = [
             {
               damage: 75,
               pala_bunge: [38, 38],
-              addtime: 200,
+              addtime: 0, // gme: o sapo nasce no tick do impacto (era 200: sumia 200 ms)
               dir: "auto",
               image: Types.BULLETS.FROGSS_WALKER,
               explode: Types.EXPLODE.GRUBSS,
@@ -3519,14 +3538,15 @@ Types.MOBILES = [
   {
     delay: 520, // characterdata (gme); era 615
     name: "Kalsiddon",
+    delay_rate: 11, // characterdata (gitz)
     file: "kals",
     player_x: -2,
     player_y: -31,
-    hp: 1100,
+    hp: 1200, // characterdata (gitz); era 1100
     shoots: [
       [
         {
-          delay: 230, // characterdata (gme); era 150
+          delay: 260, // characterdata (gme); era 150
           addtime: 0,
           damage: null,
           pala_bunge: [null, null],
@@ -3755,7 +3775,7 @@ Types.MOBILES = [
       ],
       [
         {
-          delay: 800, // characterdata (gme); era 700
+          delay: 1000, // characterdata (gme); era 700
           addtime: 0,
           damage: null,
           pala_bunge: [null, null],
@@ -3834,8 +3854,8 @@ Types.MOBILES = [
     ],
     graphics: [[47, 46, 24, 41]],
     //falta definir
-    minang: 20, // original: 20-55 (characterdata campos 3-20)
-    maxang: 55,
+    minang: 15, // characterdata (gitz); era 20
+    maxang: 60, // characterdata (gitz); era 55
     aim: [
       [54, 33],
       [54, 33],

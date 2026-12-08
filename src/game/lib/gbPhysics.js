@@ -38,6 +38,15 @@ const DOURADO_TICK = 36; // SS do Boomer fica dourado no 36o tick de voo
 // multiplica o dano por campo 11 (200%) e o A da cratera por campo 12 (120%)
 // do bloco SS do characterdata (dano 280, A 70, B 134).
 const ARMOR_SS = { tick: 36, pausa: 11, dano: 200, A: 70, B: 134, cratera: 120 };
+// S2 do Armor (ODoubleBullet, [6] 0x46d270): no 1o impacto cava e fere com o
+// bloco S2 (230, A 56, B 134); depois multiplica os 3 danos (+0xf0..) e os 3 A
+// (+0x108..) por 7/10 (0x5cf168 = 10), liga +0x344 e segue voando ate bater de
+// novo: 2o impacto com dano 161 e cratera A 39 -> [25,19]. B nao muda.
+const ARMOR_S2_2 = (() => {
+  const A = Math.trunc((56 * 7) / 10), B = 134, ry = A >> 1;
+  return { dano: (d) => Math.trunc((d * 7) / 10), cratera: [Math.trunc((ry * B) / 100), ry] };
+})();
+
 // SS do Turtle (OTurtlePSSBullet, [6] 0x4a2b60): no 44o tick toca "change"
 // (bullet12p.epa: 10 frames de 1 tick, sem repetir) e fica parado enquanto ela
 // toca. Ao acabar, 0x438790(this, 6) cria 6 OBullet (imagem bullet12c) e o
@@ -49,7 +58,7 @@ const ARMOR_SS = { tick: 36, pausa: 11, dano: 200, A: 70, B: 134, cratera: 120 }
 // 36o tick toca "change" (bullet6p.epa: 10 frames de 1 tick) e, enquanto ela
 // toca, o step retorna antes de mover (a "paradinha" no ar).
 const BOOMER_SS = { tick: DOURADO_TICK, pausa: 10 };
-const TURTLE_SS = { tick: 44, pausa: 10, filhos: 6, passo: 6, dano: 70, A: 60, Abase: 46, B: 120 };
+const TURTLE_SS = { tick: 44, pausa: 10, filhos: 6, passo: 6, dano: 70, A: 60, Abase: 50, B: 120 }; // Abase = A do bloco SS (gitz; R_7 46)
 // Grub: S2 (OReflectBullet, [6] 0x499b50) e SS (OMagePSSBullet, [6] 0x4878b0)
 // QUICAM no terreno. Toda batida no chao reflete o rumo pela inclinacao do
 // terreno (0x49acf0, sondas de borda +-8 px, atan2 0x52b7c0) e relanca o
@@ -64,6 +73,7 @@ const GRUB_QUIQUE_VEL = { 1: 1800, 2: 1600 };
 
 const idiv = (a, b) => Math.trunc(a / b);
 const Quique = require("./gbQuique");
+const Varre = require("./gbVarre");
 const mod360 = (g) => ((g % 360) + 360) % 360;
 const sen = (g) => SENO[mod360(g)];
 const cos = (g) => SENO[mod360(g + 90)];
@@ -295,7 +305,9 @@ class GBFlight {
     // Quique do Grub (S2/SS), fiel ao .gme (lib/gbQuique.js): precisa do
     // terreno {W, H, solido(x, y)}.
     this.quica = nome === "Grub" && GRUB_QUIQUE[tipo] && terreno && typeof terreno.solido === "function"
-      ? { janela: GRUB_QUIQUE[tipo], vel: GRUB_QUIQUE_VEL[tipo], t: Quique.criaTerreno(terreno.W, terreno.H, terreno.solido), inicio: null, fim: null, quiques: [] }
+      ? { janela: GRUB_QUIQUE[tipo], vel: GRUB_QUIQUE_VEL[tipo], t: Quique.criaTerreno(terreno.W, terreno.H, terreno.solido), inicio: null, fim: null, quiques: [],
+          // S2 (0x498a60) tambem bate em mobile (0x458380); o SS (0x486a40) nao.
+          corpo: tipo === 1 && typeof terreno.corpo === "function" ? terreno.corpo : null }
       : null;
     this.espelhos = espelhos;
     this.tornados = tornados && tornados.length ? tornados : null;
@@ -350,8 +362,12 @@ class GBFlight {
       if (s.vx === 0) liga = false;
       Object.assign(s, { P, bumerangue: liga, iniciado: false, dir: 0, a: 0 });
     } else if (this.mov === "orbita") {
-      // ORollingBullet: phi0 = fase + angulo; passo -8 se angulo <= 90
-      Object.assign(s, { raio: 2, fase: mod360((pj.fase || 0) + angI), passo: angI <= 90 ? -8 : 8 });
+      // ORollingBullet (fabrica 0x42f755): phi0 = fase + angulo; passo -8 se
+      // angulo <= 90 (CMP com sinal, angulo cru sem normalizar). Para a
+      // direita apontando para baixo o angulo do .gme e' negativo (-8); aqui
+      // angI ja vem em 0..359, entao 270..359 volta a ser negativo.
+      const angS = angI >= 270 ? angI - 360 : angI;
+      Object.assign(s, { raio: 2, fase: mod360((pj.fase || 0) + angI), passo: angS <= 90 ? -8 : 8 });
     } else if (this.mov === "onda") {
       Object.assign(s, { fase: pj.fase || 0, amp: 1000, passo: 5, cont: 0 });
     } else if (this.mov === "laser") {
@@ -490,7 +506,15 @@ class GBFlight {
     const ox = this.cx, oy = this.cy;
     this.cx += s.vx;
     this.cy += s.vy;
-    const bate = Quique.varre(t, ox >> 8, oy >> 8, this.cx >> 8, this.cy >> 8, null);
+    const bate = Quique.varre(t, ox >> 8, oy >> 8, this.cx >> 8, this.cy >> 8, q.corpo);
+    if (bate && bate.corpo) {
+      // acertou um mobile (+0x348): explode no ponto do acerto
+      q.fim = k;
+      this.cx = bate.x * 256;
+      this.cy = bate.y * 256;
+      this.pts.push({ x: this.cx, y: this.cy, cx: this.cx, cy: this.cy, vx: 0, vy: 0, corpoHit: bate.corpo });
+      return;
+    }
     if (bate) {
       this.cx = bate.x * 256;
       this.cy = bate.y * 256;
@@ -749,7 +773,52 @@ const thorDanoRaio = (xp, div) => {
   return div === 0 ? d * 2 : Math.trunc(d / (div > 0 ? div : 1));
 };
 
+// Varredura de colisao do .gme num tick: lib/gbVarre.js (0x45c800 = padrao).
+const varreduraGme = Varre.padrao;
+
+// Classes cuja varredura [5] e' a 0x47a8d0: igual a 0x45c800, mas SEM testar
+// corpo (0x458380) - o projetil atravessa os mobiles e so para no terreno.
+// OLightningBullet/OSlashLightningBullet (Lightning S1/S2), OCrystalBullet/
+// OPSSCrystalBullet (J.D S2/SS), OAmoebaBullet/OPSSAmoebaBullet (Frog),
+// OAirmineBullet/ORayonPSSBullet (Raon S2/SS) e OItemBullet (teleporte).
+const VARRE_SO_TERRENO = { Lightning: [0, 1], "J.D": [1, 2], Frog: [0, 1, 2], "Raon Launcher": [1, 2] };
+function varreSoTerreno(nome, tipo, item) {
+  if (item) return true;
+  const l = VARRE_SO_TERRENO[nome];
+  return !!l && l.includes(tipo);
+}
+
+// --- Sons dos tiros do original -------------------------------------------
+// Tabelas do GunBound.gme: disparo 0x5cde40 e explosao 0x5cdf30, [tiro][mobile]
+// (20 colunas, indice = mobile do characterdata). Cada funcao de disparo toca
+// disparo[tiro][mobile]; a explosao 0x435da0 toca explosao[tiro][mobile]. O
+// sapo do Frog (0x43f180/0x43f670) usa a linha do S2 nos tres tiros. "-" =
+// arquivo inexistente no sound.xfs (23blast): o original fica mudo.
+// 151fire/151blast do original = 15s1fire/142blast do fork (mesmo PCM).
+const SONS = (() => {
+  const nomes = ["Armor", "Mage", "Nak", "Trico", "Bigfoot", "Boomer", "Raon Launcher", "Lightning", "J.D", "A.Sate", "Ice", "Turtle", "Grub", "Dragon", "Knight", "Aduka", "Kalsiddon", "Frog"];
+  const f = [
+    ["11", "21", "31", "42", "51", "62", "71", "82", "91", "102", "111", "121", "131", "141", "15s1", "161", "51", "31"],
+    ["12", "21", "32", "42", "52", "62", "72", "82", "91", "102", "111", "121", "131", "141", "15s1", "162", "52", "32"],
+    ["12", "21", "32", "42", "51", "62", "72", "82", "91", "102", "111", "121", "131", "141", "15s1", "162", "52", "32"],
+  ];
+  const e = [
+    ["11", "22", "31", "42", "51", "62", "71", "82", "91", "101", "111", "121", "132", "142", "142", "91", "91", "22"],
+    ["12", "22", "32", "42", "52", "62", "72", "82", "92", "101", "112", "121", "132", "142", "142", "22", "92", "22"],
+    ["12", "22", "31", "42", "51", "62", "72", "82", "92", "101", "112", "121", "11", "142", "142", "-", "92", "22"],
+  ];
+  const r = {};
+  nomes.forEach((n, c) => {
+    r[n] = {
+      disparo: [0, 1, 2].map((t) => f[t][c] + "fire"),
+      explosao: [0, 1, 2].map((t) => (e[t][c] === "-" ? "-" : e[t][c] + "blast")),
+    };
+  });
+  return r;
+})();
+
 module.exports = {
+  SONS,
   thorNivel,
   thorDano,
   thorDivDe,
@@ -778,6 +847,10 @@ module.exports = {
   // tempo de cliente (ms) em que o SS do Boomer fica dourado
   DOURADO_MS: (DOURADO_TICK - 1) * SRV_TICKS * 2,
   ARMOR_SS,
+  ARMOR_S2_2,
+  varreduraGme,
+  Varre,
+  varreSoTerreno,
   TURTLE_SS,
   // SS do Turtle: tempo do SERVIDOR (shoot.time) em que o principal vira os
   // 6 filhos; dano e cratera de cada filho.
@@ -797,7 +870,7 @@ module.exports = {
   // campo 81 (200%) e A x campo 82 (120%) do bloco SS (385, A 46, B 120).
   BOOMER_SS_ESTAGIO2_T: (BOOMER_SS.tick + BOOMER_SS.pausa - 1) * SRV_TICKS,
   BOOMER_SS_CRATERA2: (() => {
-    const A = Math.trunc((46 * 120) / 100);
+    const A = Math.trunc((61 * 120) / 100); // A do bloco SS do Boomer (gitz; R_7 46)
     return [Math.trunc(((A / 2) * 120) / 100), Math.trunc(A / 2)];
   })(),
   ARMOR_SS_CRATERA2: (() => {

@@ -392,11 +392,15 @@ jumps:[],
     for (const f of filhos) f.n = filhos.length;
     for (const f of filhos)
       this.kalsFilho(shoot, { x: p.x, y: p.y }, f, cratera, shoot.stime + tickApice * 24 * 2, tickApice * 24);
-    // o pai continua so como alvo: nao fere, nao cava, nao explode
+    // o pai continua so como alvo: nao fere, nao cava, nao explode. Mas a
+    // varredura do OCarriorBullet ([5] 0x4763c0) ainda testa os corpos
+    // (0x458380): ao tocar um mobile ele "bate" ali (passo 0x45e910 com +0x344
+    // = 1 liga a flag de 0x870370 e some), e os filhos passam a perseguir esse
+    // ponto. damage null + canPlayerCollide fecha o tiro no corpo sem dano.
     shoot.damage = null;
     shoot.pala_bunge = [0, 0];
     shoot.explode = null;
-    shoot.canPlayerCollide = false;
+    shoot.canPlayerCollide = true;
     shoot.kalsSome = true;
   }
   // --- SS do Turtle (OTurtlePSSBullet 0x4a2b60 + 0x438790) ------------------
@@ -496,12 +500,13 @@ jumps:[],
       shoot.kalsNetos = true;
       // 0x478150: ao separar, o carregador marca +0x344 = 1 e vira um guia
       // (como o principal depois da divisao, mas rosa: estado "open" do
-      // kalsiddonSSb). Segue como alvo dos netos e, ao bater, some sem explodir.
+      // kalsiddonSSb). Segue como alvo dos netos e, ao bater (terreno ou corpo:
+      // a varredura [5] e' a mesma 0x4763c0 do principal), some sem explodir.
       shoot.kalsGuiaEm = 30 * 24;
       shoot.damage = null;
       shoot.pala_bunge = [0, 0];
       shoot.explode = null;
-      shoot.canPlayerCollide = false;
+      shoot.canPlayerCollide = true;
       const p = hf.pts[30] || hf.pts[hf.pts.length - 1];
       const r = hf.rumo();
       for (const a of [30, -30])
@@ -660,6 +665,10 @@ jumps:[],
             }
             shoot.time++;
           } else shoot.update();
+          // Colisao do .gme: so no fim de cada tick do original, pela varredura
+          // [5] (GBPhysics.varreduraGme). Entre os ticks o projetil so anda.
+          if (shoot._varreGme === undefined) shoot._varreGme = self.usaVarreduraGme(shoot);
+          if (shoot._varreGme) self.varreGme(shoot);
           // SS do Armor: passou da "paradinha" -> 2o estagio (dano x2 e
           // cratera com A x1,2; GBPhysics.ARMOR_SS). Bateu antes, fica no 1o.
           if (
@@ -759,15 +768,16 @@ jumps:[],
                 // deslocado pela inclinacao; o projetil e' um ponto.
                 const _mobAlvo = Types.MOBILES[player.mobile];
                 const corpo = GBPhysics.corpoDe(_mobAlvo && _mobAlvo.name);
-                let x11 = GBPhysics.acertaCorpo(shoot.a.x, shoot.a.y, player, corpo) ? 0 : 1;
+                let x11 = shoot._varreGme
+                  ? shoot._gmeHit && shoot._gmeHit.corpo === player ? 0 : 1
+                  : GBPhysics.acertaCorpo(shoot.a.x, shoot.a.y, player, corpo) ? 0 : 1;
                 // SS do Nak (ONakPSSBullet [5] 0x48a8f0): atravessa o terreno e
                 // explode quando 0x42a780 acha um mobile com (x, y - 10) a menos
                 // de A / div do projetil (A = 70; div 4 nos 10 primeiros ticks do
                 // original, 3 depois - [2] 0x452800 grava +0x34c).
                 // Tambem explode ao tocar o corpo (0x458380), como os outros.
-                if (shoot.nakSS && x11 === 1)
-                  x11 = Math.hypot(player.x - shoot.a.x, player.y - 10 - shoot.a.y) <
-                    Math.trunc(70 / (shoot.time > 10 * 24 ? 3 : 4)) ? 0 : 1;
+                // (World.varreGme "nakSS": o acerto por proximidade chega aqui
+                // como _gmeHit.corpo.)
                 let distf = {
                   x: Math.sqrt(Math.pow(player.x - shoot.a.x, 2) + 0),
                   y: Math.sqrt(0 + Math.pow(player.y - shoot.a.y, 2)),
@@ -788,7 +798,9 @@ jumps:[],
                 let shdm = 0;
 
                 // Raio do S2 do Lightning: a diagonal so para no terreno.
-                if (shoot.canCollide && x11 === 0 && !shoot.atravessaCorpo) fullcollide = true;
+                // Sapo do Frog (OAmoeba/OPSSAmoeba) nao explode ao tocar o corpo: so
+                // no 32o tick (0x48d400 / 0x453a80).
+                if (shoot.canCollide && x11 === 0 && !shoot.atravessaCorpo && !shoot.crawl) fullcollide = true;
 
                 // Varredura do SS da Aduka (OAdukaPSSBullet, 0x4515e0): a cada
                 // tick o projetil testa os 8 jogadores com 0x42a780 - distancia
@@ -798,10 +810,13 @@ jumps:[],
                 // jogador (0x57c) so e' limpa quando ele sai do raio, e o raio
                 // cai NO jogador, nao no projetil.
                 const _varre = shoot.addAtCollide && !shoot.canPlayerCollide && !shoot.isthor;
-                if (_varre) {
-                  const _raio = shoot.time < 10 * 24 ? 160 / 4 : 160 / 3;
+                // So no fim do tick do original, em volta do pixel do tick ANTERIOR
+                // (+0xb4/+0xbc ainda nao atualizado quando a varredura roda).
+                const _pv = shoot._varreGme ? shoot._gmeTick : { PX: shoot.a.x, PY: shoot.a.y };
+                if (_varre && _pv) {
+                  const _raio = Math.trunc(160 / (shoot.time < 10 * 24 ? 4 : 3)); // A / div inteiro
                   const _dentro =
-                    Math.hypot(player.x - shoot.a.x, player.y - 10 - shoot.a.y) < _raio;
+                    Math.trunc(Math.hypot(player.x - _pv.PX, player.y - 10 - _pv.PY)) < _raio;
                   if (!shoot._hitPlayers) shoot._hitPlayers = {};
                   if (!_dentro) shoot._hitPlayers[player.user_id] = false;
                   else if (
@@ -1178,6 +1193,19 @@ jumps:[],
               : shoot.account.player.TELEPORT == 1
               ? 7
               : shoot.explode; //EXPLODE
+            // Som do original (tabelas do .gme por mobile x tiro): disparo so
+            // nos projeteis do disparo; explosao em tudo que o mobile cria
+            // (filhos inclusive), menos clima/teleporte/itens.
+            {
+              const sd = this.shoots_data[this.shoots_complete];
+              const nm = GBPhysics.nomeOriginalDe(shoot, Types);
+              const som = nm && GBPhysics.SONS[nm];
+              const t = shoot.type === 1 ? 1 : shoot.type === 2 ? 2 : 0;
+              if (som && shoot.gb && !shoot.gb.item) sd.sf = som.disparo[t];
+              if (som && sd.exp != null && !(shoot.isthor && shoot.thorClima) &&
+                ![Types.EXPLODE.TELEPORT, Types.EXPLODE.ELECTRIC, Types.EXPLODE.SUN, Types.EXPLODE.USEITEM].includes(sd.exp))
+                sd.se = som.explosao[t];
+            }
             this.shoots_data[this.shoots_complete].thor = shoot.isthor;
             this.shoots_data[this.shoots_complete].img =
               shoot.account.player.TELEPORT == 1 ? 10 : shoot.image; //BULLETS
@@ -1446,16 +1474,138 @@ jumps:[],
     });
   }
 
+  // Classe de varredura [5] do .gme de cada tiro (lib/gbVarre.js):
+  //  "padrao"  0x45c800 e as que a copiam (0x4763c0 carrier, 0x472760 FireBall,
+  //            0x47a8d0 sem corpo); teleguiados (OHommingBullet = 0x45c800)
+  //  "quake"   0x491b00 broca do Nak S2 (voo do pai e a broca)
+  //  "nakSS"   0x48a8f0  |  "adukaSS" 0x4515e0  |  "quica" 0x498a60/0x486a40
+  // Sem varredura de projetil: andadores (objetos que andam no chao) e o raio
+  // do Thor (0x441600 traca a reta na hora: tracaRaioThor).
+  usaVarreduraGme(shoot) {
+    if (shoot.walking || shoot.isthor || shoot.thorAt) return false;
+    if (shoot.homingFlight) return "padrao";
+    const f = shoot.gbFlight;
+    if (!f) return false;
+    if (f.quica) return "quica";
+    if (shoot.is === "digger") return "quake";
+    if (shoot.nakSS) return "nakSS";
+    const nome = GBPhysics.nomeOriginalDe(shoot, Types);
+    if (nome === "Nak" && shoot.type === 1) return "quake";
+    if (nome === "Aduka" && shoot.type === 2) return "adukaSS";
+    return "padrao";
+  }
+
+  // Mobile cujo corpo (0x4647a0) contem o pixel; com a carencia do
+  // DragonBound (so colide a 20 px da boca do cano).
+  corpoNoPonto(x, y, shoot) {
+    if (shoot && !shoot.canCollide && (x - shoot.x0) ** 2 + (y - shoot.y0) ** 2 <= 400) return null;
+    let r = null;
+    this.game.room.forPlayers(function (acc) {
+      const p = acc && acc.player;
+      if (r || !p || p.is_alive !== 1) return;
+      const mob = Types.MOBILES[p.mobile];
+      if (GBPhysics.acertaCorpo(x, y, p, GBPhysics.corpoDe(mob && mob.name))) r = p;
+    });
+    return r;
+  }
+
+  // Segmento do tick k: (pos - vel) >> 8 -> pos >> 8 (a velocidade e' a do
+  // centro, sem onda/orbita/laser) e o pixel do tick anterior (+0xb4/+0xbc,
+  // que o passo [6] so atualiza depois da varredura).
+  segmentoTick(shoot, k) {
+    let a, b;
+    if (shoot.homingFlight) {
+      shoot.homingAvanca(k);
+      const pts = shoot.homingFlight.pts;
+      if (pts.length <= k) return null;
+      a = pts[k - 1];
+      b = pts[k];
+    } else {
+      const f = shoot.gbFlight;
+      b = f.ensure(k);
+      a = f.ensure(k - 1);
+      if (f.pts.length <= k) return null;
+    }
+    const vx = (b.cx != null ? b.cx : b.x) - (a.cx != null ? a.cx : a.x);
+    const vy = (b.cy != null ? b.cy : b.y) - (a.cy != null ? a.cy : a.y);
+    return {
+      X0: (b.x - vx) >> 8, Y0: (b.y - vy) >> 8, X1: b.x >> 8, Y1: b.y >> 8,
+      PX: a.x >> 8, PY: a.y >> 8, b,
+    };
+  }
+
+  // Um tick do original terminou (shoot.time multiplo de SRV_TICKS): roda a
+  // varredura da classe. Achou: o projetil fica no ponto exato (shoot.a);
+  // _gmeHit.corpo = mobile acertado, senao forceHit (terreno, saida da broca,
+  // mina). _gmeTick = segmento do tick (o SS da Aduka usa no loop dos jogadores).
+  varreGme(shoot) {
+    const self = this;
+    shoot._gmeHit = null;
+    shoot._gmeTick = null;
+    const T = GBPhysics.SRV_TICKS;
+    if (shoot.isComplete || shoot.time <= 0 || shoot.time % T !== 0) return;
+    const k = shoot.time / T;
+    const sg = this.segmentoTick(shoot, k);
+    if (!sg) return;
+    shoot._gmeTick = sg;
+    const { X0, Y0, X1, Y1 } = sg;
+    const solido = (x, y) => self.map.IsPixel(x, y);
+    const corpo = (x, y) => self.corpoNoPonto(x, y, shoot);
+    let hit = null;
+    switch (shoot._varreGme) {
+      case "padrao": {
+        const g = shoot.gb || {};
+        const semCorpo =
+          shoot.atravessaCorpo ||
+          GBPhysics.varreSoTerreno(GBPhysics.nomeOriginalDe(shoot, Types), shoot.type, !!g.item);
+        hit = GBPhysics.Varre.padrao(X0, Y0, X1, Y1, shoot.canMapCollide ? solido : () => false, semCorpo ? null : corpo);
+        break;
+      }
+      case "quake":
+        hit = GBPhysics.Varre.quake(X0, Y0, X1, Y1, solido, corpo, shoot.is === "digger");
+        break;
+      case "nakSS": {
+        // 0x42a780 / 0x42a940: raio A / div (A = 70; div 4 nos 10 primeiros
+        // ticks, 3 depois) em volta do pixel do tick anterior; mobile medido
+        // em (x, y - 10), mina no centro.
+        const r = Math.trunc(70 / (shoot.time > 10 * T ? 3 : 4));
+        let perto = null;
+        self.game.room.forPlayers(function (acc) {
+          const p = acc && acc.player;
+          if (perto || !p || p.is_alive !== 1) return;
+          if (Math.trunc(Math.hypot(p.x - sg.PX, p.y - sg.PY - 10)) < r) perto = p;
+        });
+        const mina = self.mines.find(
+          (m) => !m.done && Math.trunc(Math.hypot(m.x - sg.PX, m.y - sg.PY)) < r
+        ) || null;
+        hit = GBPhysics.Varre.nakSS(X0, Y0, X1, Y1, corpo, perto, mina);
+        break;
+      }
+      case "quica":
+        if (sg.b.corpoHit) hit = { x: X1, y: Y1, corpo: sg.b.corpoHit };
+        break;
+      default:
+        return; // adukaSS: so a proximidade, no loop dos jogadores
+    }
+    if (!hit) return;
+    shoot._gmeHit = hit;
+    shoot.a = { x: hit.x, y: hit.y };
+    if (hit.corpo) shoot.canCollide = true;
+    else shoot.forceHit = true;
+  }
+
   checkCollision(shoot) {
     let self = this;
     //	console.log({isCollider:self.map.IsPixel(shoot.a.x, shoot.a.y)})
     if (
       (shoot.forceHit && !shoot.groundCollide) ||
-      (self.map.IsPixel(shoot.a.x, shoot.a.y) &&
+      ((shoot._varreGme
+        ? !!(shoot._gmeHit && !shoot._gmeHit.corpo)
+        : self.map.IsPixel(shoot.a.x, shoot.a.y)) &&
         !shoot.groundCollide &&
         shoot.canMapCollide &&
         shoot.is != "digger") ||
-      (!self.map.IsPixel(shoot.a.x, shoot.a.y) && shoot.is == "digger")
+      (!shoot._varreGme && !self.map.IsPixel(shoot.a.x, shoot.a.y) && shoot.is == "digger")
     ) {
       /*	console.log({
 				is:"check collision",
@@ -2212,12 +2362,12 @@ jumps:[],
 
   // Choque do raio do S2 do Lightning (OSlashLightningBullet 0x49e5a0): onde
   // a diagonal toca o terreno, 0x442a10(x, y, P*(-+7)/10, P, c11, c12) com o
-  // bloco S2 (P = 70, c11 = 70, c12 = 20): varre de volta pela diagonal do
-  // raio (49 px por passo) testando um circulo de 70 px; dano 70 + 20.
+  // bloco S2 (P = 70, c11 = 60, c12 = 10 no gitz; R_7 70/20): varre de volta pela diagonal do
+  // raio (49 px por passo) testando um circulo de 70 px; dano 60 + 10.
   choqueSlash(shoot) {
     if (!shoot.slashLado || !shoot.a || shoot._outOfBounds) return;
     const P = 70;
-    this.aplicaChoque(Math.round(shoot.a.x), Math.round(shoot.a.y), P, 70 + 20,
+    this.aplicaChoque(Math.round(shoot.a.x), Math.round(shoot.a.y), P, 60 + 10,
       Math.trunc((P * 7 * shoot.slashLado) / 10));
   }
 
@@ -2504,8 +2654,8 @@ jumps:[],
   // O projetil NAO explode (o [8] nao chama 0x48e090). Para cada INIMIGO vivo
   // com 0x42a780 (distancia de (x, y - 10) ao impacto < P = campo 79 = 120):
   // choque 0x442a10 no topo do terreno da coluna dele (raio P = 120, dano
-  // c11 + c12 = 26 + 20) e explosao 0x435da0(Lightning, escala 1) ali = o
-  // relampago (bloco SS: 230, cratera [28, 20]). Sem inimigo perto, nada.
+  // c11 + c12 = 60 + 60 no gitz; R_7 26 + 20) e explosao 0x435da0(Lightning, escala 1) ali = o
+  // relampago (bloco SS: 300, cratera [28, 20]). Sem inimigo perto, nada.
   lightningSS(data) {
     if (data.type !== 2 || data.isthor) return false;
     if (GBPhysics.nomeOriginalDe(data, Types) !== "Lightning") return false;
@@ -2524,7 +2674,7 @@ jumps:[],
       const x = Math.round(p.x);
       let yc = 0;
       while (yc < self.map.h && !self.map.IsPixel(x, yc)) yc++;
-      self.aplicaChoque(x, yc, 120, 26 + 20, 0);
+      self.aplicaChoque(x, yc, 120, 60 + 60, 0);
       data.config = { ...cfg, stime: data.stime + data.time * 2, iD: i };
       data.a = { x: x, y: yc };
       self.addlightning(data);
@@ -2691,13 +2841,16 @@ jumps:[],
     // o ar (ou o mapa). Antes: o DragonBound espelhava o angulo e invertia o peso.
     if (data.gbFlight && data.gbFlight.pts && data.gbFlight.pts.length) {
       const pts = data.gbFlight.pts;
-      const k = Math.max(0, Math.min(pts.length - 1, Math.ceil(data.time / 24)));
+      // Entrou no tick k (data.time = k * 24): a varredura do tick k usa a
+      // velocidade de ANTES da aceleracao do tick (pts[k - 1]); vel.y / 2 e,
+      // ainda no mesmo tick, o passo 0x4928d0 ja tira 0xc400 / 100 (501).
+      const k = Math.max(0, Math.min(pts.length - 1, Math.ceil(data.time / 24) - 1));
       const c = { x: Math.round(data.a0 ? data.a0.x : data.a.x), y: Math.round(data.a0 ? data.a0.y : data.a.y) };
       shootConfig.x0 = c.x;
       shootConfig.y0 = c.y;
       shootConfig.gbEstado = {
         x: c.x * 256, y: c.y * 256,
-        vx: pts[k].vx, vy: Math.trunc(pts[k].vy / 2),
+        vx: pts[k].vx, vy: Math.trunc(pts[k].vy / 2) - 501,
         ax: 0, ay: -501, nome: GBPhysics.nomeOriginalDe(data, Types) || "Nak",
       };
       const cr = (GBPhysics.MOBILES.Nak.cratera || [])[data.type];
@@ -2923,14 +3076,14 @@ jumps:[],
       return;
     }
     // Frog (OAmoeba [2] 0x453a80): nao explode ao encostar. Com alguem a
-    // 24 px ela so desacelera; explode quando acaba o tempo (30 ticks).
+    // 24 px ela so desacelera; explode no 32o tick (31 passos).
     if (shoot.crawl) {
       let perto = false;
       self.game.room.forPlayers(function (acc) {
         const p = acc && acc.player;
         if (perto || !p || p.is_alive !== 1) return;
-        const dx = p.x - shoot.a.x, dy = p.y - shoot.a.y;
-        if (dx * dx + dy * dy <= 24 * 24) perto = true;
+        // 0x42a780(x, y, 24): isqrt da distancia ao (x, y - 10) do jogador < 24
+        if (Math.trunc(Math.hypot(p.x - shoot.a.x, p.y - 10 - shoot.a.y)) < 24) perto = true;
       });
       shoot.nearPlayer = perto;
       // SS (OPSSAmoeba [2] 0x48d400): a cada tick do original chama

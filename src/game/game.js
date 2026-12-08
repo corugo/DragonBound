@@ -974,7 +974,7 @@ module.exports = class Game {
       if (GBPhysics.mobileOriginal(mobile_data.name)) {
         data.gb = { nome: mobile_data.name, idx: shootId, qtd: shootData.length };
         // Grub S2/SS quicam no terreno (GBFlight.passoQuique / lib/gbQuique.js)
-        if (mobile_data.name === "Grub") data.terreno = { W: self.world.map.w, H: self.world.map.h, solido: (x, y) => self.world.map.IsPixel(x, y) };
+        if (mobile_data.name === "Grub") data.terreno = { W: self.world.map.w, H: self.world.map.h, solido: (x, y) => self.world.map.IsPixel(x, y), corpo: (x, y, tiro) => self.world.corpoNoPonto(x, y, tiro) };
         // espelhos ativos: a reflexao e' feita dentro da fisica do original
         data.espelhos = ((self.weather && self.weather.active) || [])
           .filter((f) => f && f.id === 7)

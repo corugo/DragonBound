@@ -14,7 +14,7 @@
 /* ---- layout ---- */
 body.th,.th input,body.wc,.wc input{font-family:Emoji,Barlow,Verdana,sans-serif}
 .wc .AlertBox,.wc .DragonWindow{background:none !important;border:0 !important;border-radius:0 !important;box-shadow:3px 3px 10px 0 #000 !important}
-.wc .AlertBox::before,.wc .DragonWindow::before{content:'';position:absolute;left:0;top:0;right:0;bottom:0;box-sizing:border-box;border-style:solid;border-width:28px 51px 4px 3px;border-image-slice:56 102 8 6 fill;border-image-repeat:stretch;z-index:-1;pointer-events:none}
+.wc .AlertBox::before,.wc .DragonWindow::before{content:'';position:absolute;left:0;top:0;right:0;bottom:0;box-sizing:border-box;border-style:solid;border-width:28px 51px 4px 3px;border-image-slice:56 102 8 6 fill;border-image-repeat:stretch;background:linear-gradient(#316094 0,#316094 26px,#b4c6dd 28px,#8da6c5 100%);z-index:-1;pointer-events:none}
 .wc .AlertBoxTitle,.wc .DragonWindowTitle{font-size:14px;font-weight:bold;color:#fff;text-shadow:-1px -1px 0 #08223c,0 -1px 0 #08223c,1px -1px 0 #08223c,-1px 0 0 #08223c,1px 0 0 #08223c,-1px 1px 0 #08223c,0 1px 0 #08223c,1px 1px 0 #08223c}
 .wc .AlertBoxTitle{left:10px;top:5px}
 .wc .DragonWindowTitleBar{height:28px;line-height:26px;padding:0 10px;border-radius:0;background:0;box-shadow:none}
@@ -762,7 +762,7 @@ body.th,.th input,body.wc,.wc input{font-family:Emoji,Barlow,Verdana,sans-serif}
 /* ---- selecao de mobile no estilo WC (janela com grade, retrato e atributos) ---- */
 .wcMobTitulo,#wcMobBase{display:none}
 .wc #roomMobileSelect{left:173px;top:116px;width:453px;height:335px !important;box-sizing:border-box;padding:34px 0 0 9px;background:none;border-radius:0;box-shadow:3px 3px 10px 0 #000}
-.wc #roomMobileSelect::before{content:'';position:absolute;left:0;top:0;right:0;bottom:0;box-sizing:border-box;border-style:solid;border-width:28px 51px 4px 3px;border-image-source:url(/static/images/themes/classicWC/popup.avif);border-image-slice:56 102 8 6 fill;border-image-repeat:stretch;z-index:-1;pointer-events:none}
+.wc #roomMobileSelect::before{content:'';position:absolute;left:0;top:0;right:0;bottom:0;box-sizing:border-box;border-style:solid;border-width:28px 51px 4px 3px;border-image-source:url(/static/images/themes/classicWC/popup.avif);border-image-slice:56 102 8 6 fill;border-image-repeat:stretch;background:linear-gradient(#316094 0,#316094 26px,#b4c6dd 28px,#8da6c5 100%);z-index:-1;pointer-events:none}
 .wc #roomMobileSelect .wcMobTitulo{display:block;position:absolute;left:10px;top:5px;font-size:14px;font-weight:bold;color:#fff;text-shadow:-1px -1px 0 #08223c,0 -1px 0 #08223c,1px -1px 0 #08223c,-1px 0 0 #08223c,1px 0 0 #08223c,-1px 1px 0 #08223c,0 1px 0 #08223c,1px 1px 0 #08223c}
 .wc #roomMobileSelectCancel{display:none}
 .wc .mobileSelectBtn{width:66px;height:58px;margin:3px;background:none;border:2px solid transparent;border-radius:8px;box-sizing:border-box}

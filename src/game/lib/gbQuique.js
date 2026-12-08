@@ -19,6 +19,7 @@
 "use strict";
 const fs = require("fs");
 const path = require("path");
+const Varre = require("./gbVarre");
 
 // atan do original (0x52b7c0): tabela 257x257 em 0x5b59fe, indice dy*256+dx,
 // dx e dy em [-127, 128]; valor = atan2(-dy, dx) em graus inteiros 0..359.
@@ -107,32 +108,28 @@ function anguloSuperficie(t, x, y) {
   return null;
 }
 
-// Varredura [5]: de p0 a p1 (px inteiros), eixo maior pixel a pixel, eixo
-// menor em 16.16. Devolve {x, y} da batida ou null.
-//   corpo(x, y) -> true: bate em mobile nesse pixel (so S2).
+// Varredura [5] (0x498a60 S2 / 0x486a40 SS), passo 8: de (pos - vel) a pos,
+// amostras a cada 8 px do eixo maior a partir de 1 px adiante (lib/gbVarre.js).
+// Ordem por amostra: terreno (refina 1 px desde a amostra anterior), corpo
+// (so S2; refina) e borda (x fora de 0..W-1, y fora de TOPO..H-1: bate no
+// ponto encostado na borda, sem refino). Devolve {x, y, solo|corpo|borda}.
+//   corpo(x, y) -> alvo ou null.
 function varre(t, x0, y0, x1, y1, corpo) {
-  const dx = x1 - x0, dy = y1 - y0;
-  const n = Math.max(Math.abs(dx), Math.abs(dy));
-  const xMaior = Math.abs(dx) >= Math.abs(dy);
-  const passoM = xMaior ? Math.sign(dx) : Math.sign(dy);
-  const passom = n === 0 ? 0 : Math.trunc(((xMaior ? dy : dx) * 0x10000) / n);
-  let m = xMaior ? x0 : y0;
-  let f = (xMaior ? y0 : x0) * 0x10000;
-  for (let i = 0; i <= n; i++) {
-    const x = xMaior ? m : f >> 16;
-    const y = xMaior ? f >> 16 : m;
-    if (x >= 0 && x < t.W && y >= 0 && y < t.H && t.solido(x, y)) return { x, y, solo: true };
-    if (corpo && corpo(x, y)) return { x, y, corpo: true };
+  const g = Varre.geo(x0, y0, x1, y1, true);
+  const solido = (x, y) => x >= 0 && x < t.W && y >= 0 && y < t.H && t.solido(x, y);
+  return Varre.amostras(g, (x, y, a4, acc) => {
+    const s = Varre.acertoRefinado(g, x, y, a4, acc, solido);
+    if (s) return { x: s.x, y: s.y, solo: true };
+    const c = corpo && Varre.acertoRefinado(g, x, y, a4, acc, corpo);
+    if (c) return { x: c.x, y: c.y, corpo: c.v };
     if (x < 0 || x > t.W - 1 || y < TOPO || y > t.H - 1)
       return {
         x: Math.min(t.W - 1, Math.max(0, x)),
         y: Math.min(t.H - 1, Math.max(TOPO, y)),
         borda: true,
       };
-    m += passoM;
-    f += passom;
-  }
-  return null;
+    return null;
+  });
 }
 
 // Desencravar (inicio do bloco de batida do [6], 0x4879eb..0x487bc2)

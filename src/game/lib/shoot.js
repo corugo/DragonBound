@@ -141,7 +141,10 @@ module.exports = class Shoot {
         windPower: this.wind_power,
         espelhos: this.espelhos || null,
         tornados: this.tornados || null,
-        terreno: this.terreno || null,
+        // corpo(x, y, tiro): o tiro entra para a carencia da boca do cano
+        terreno: this.terreno
+          ? { ...this.terreno, corpo: this.terreno.corpo ? (x, y) => this.terreno.corpo(x, y, this) : null }
+          : null,
       });
       // Grub S2/SS: quem cuida do terreno e' o quique do GBFlight; o world so
       // explode no fim da janela (forceHit) ou no acerto em mobile.
@@ -195,6 +198,22 @@ module.exports = class Shoot {
         Array.isArray(this.pala_bunge) && this.pala_bunge[0] > 0 && this.pala_bunge[1] > 0
       ) {
         this.pala_bunge = [cratera[0], cratera[1]];
+      }
+      // SS do Trico (OTricoPSSBullet): o passo 0x4a2110 nao chama o "Draw
+      // Impact" 0x448040 e o [8] 0x4a2050 so cria a chama "ssflame4": o
+      // projetil nao cava nem fere. Buraco e dano vem so das 8 chamas
+      // (world.tricoChamas, [36,30] cada). Fica a explosao visual (hole com
+      // raio 0); damage null fecha o tiro no corpo sem dano, como os andadores.
+      if (gb.nome === "Trico" && this.type === 2) {
+        this.pala_bunge = [0, 0];
+        this.damage = null;
+      }
+      // S2 do Armor: o DragonBound faz o duplo impacto do ODoubleBullet com 2
+      // projeteis iguais; o 2o e' o impacto depois do 0x46d270 reduzir o
+      // bloco a 7/10 (GBPhysics.ARMOR_S2_2).
+      if (gb.nome === "Armor" && this.type === 1 && gb.idx === 1 && typeof this.damage === "number") {
+        this.damage = GBPhysics.ARMOR_S2_2.dano(this.damage);
+        this.pala_bunge = GBPhysics.ARMOR_S2_2.cratera.slice();
       }
       // O cliente desenha pelo path; orbita/onda do DragonBound desligadas.
       this.orbit = undefined;
@@ -319,11 +338,13 @@ module.exports = class Shoot {
   }
 
   // Ritmo do OAmoeba [2] 0x453a80, por tick do original (24 do servidor):
-  // anda 5 px (2 px com alguem a 24 px), gira 20 graus e explode aos 30
-  // ticks. Parada contra uma parede ela fica no lugar ate o tempo acabar.
+  // anda 5 px (2 px com alguem a 24 px) e gira 20 graus nos ticks 1..31 (o
+  // contador +0x350 vai de 0 a 31); no 32o explode. Parada contra uma parede
+  // ela fica no lugar ate o tempo acabar.
   updateCrawling() {
     const TICK = 24;
-    this.crawlAcc = (this.crawlAcc || 0) + (this.nearPlayer ? 2 : 5) / TICK;
+    const anda = this.time <= 31 * TICK;
+    this.crawlAcc = anda ? (this.crawlAcc || 0) + (this.nearPlayer ? 2 : 5) / TICK : 0;
     while (this.crawlAcc >= 1 && !this.walkEnd) {
       this.crawlAcc -= 1;
       const p = this.GetPosForCrawling();
@@ -333,8 +354,8 @@ module.exports = class Shoot {
         this.walk_dist++;
       }
     }
-    this.crawlRot = (this.crawlRot || 0) + ((this.crawl === "cw" ? 1 : -1) * 20) / TICK;
-    if (!this.walkEnd && this.time >= 30 * TICK) this.walkEnd = "tempo";
+    if (anda) this.crawlRot = (this.crawlRot || 0) + ((this.crawl === "cw" ? 1 : -1) * 20) / TICK;
+    if (!this.walkEnd && this.time >= 32 * TICK) this.walkEnd = "tempo";
     if (this.time % 10 === 0) this.walkPath.push(this.a.x, this.a.y, this.walkCode());
   }
 
