@@ -52392,6 +52392,8 @@
       this.world.jewels || (this.world.jewels = {});
       if (this.world.jewels[a]) return this.world.jewels[a];
       b = new Jewel(b, c, d, e, f);
+      // caindo do ceu (0x47d870): a camera acompanha a queda, como no .gme
+      void 0 !== e && e < c && ((b.cam = this), (this.jewelCam = b));
       this.world.jewels[a] = b;
       this.camera_container.addChild(b, ZINDEX.mine);
       return b;
@@ -52422,7 +52424,7 @@
         e[h[0]] = !0;
         d[h[0]]
           ? (d[h[0]].SetTipo(h[3]), d[h[0]].FallTo(h[1], h[2], h[4]))
-          : this.CreateJewel(h[0], h[1], h[2], h[3], 0 <= b.indexOf(h[0]) ? -200 : void 0, h[4]);
+          : this.CreateJewel(h[0], h[1], h[2], h[3], 0 <= b.indexOf(h[0]) ? 0 : void 0, h[4]);
       }
       for (f in d) e[f] || (d[f].Remove(), delete d[f]);
     };
@@ -53954,7 +53956,11 @@
       this.dragon2d.SDBackgroundFadeIn();
     };
     DangerBound2.prototype.FocusCameraOnPlayer = function (a) {
-      this.dragon2d.isInMapDraggin || this.dragon2d.CameraFocusAt(a.x, a.y, !0);
+      // joia caindo do ceu: a camera fica nela e volta ao jogador quando pousa
+      this.dragon2d.turnFocus = a;
+      this.dragon2d.jewelCam ||
+        this.dragon2d.isInMapDraggin ||
+        this.dragon2d.CameraFocusAt(a.x, a.y, !0);
     };
     DangerBound2.prototype.UseItem = DangerBound.prototype.UseItem;
     DangerBound2.prototype.UsePressedItem =
@@ -56435,7 +56441,9 @@
         this.vy = Math.min(this.vy + 0.0016 * a, 1.4);
         this.y = Math.min(this.targetY, this.y + this.vy * a);
         this.y >= this.targetY && ((this.vy = 0), (this.anim = ""), this.Play("normal"));
+        this.cam && this.cam.jewelCam === this && !this.cam.isInMapDraggin && this.cam.CameraFocusAt(this.x, this.y, !0);
       } else this.y > this.targetY && (this.y = this.targetY);
+      this.y >= this.targetY && this.cam && this.SoltaCamera();
       this.rotation = this.y < this.targetY ? 0 : (this.ang * Math.PI) / 180;
       var b = JEWEL_ANIMS[this.anim] || JEWEL_ANIMS.normal;
       this.t += a;
@@ -56449,7 +56457,17 @@
         (a = JewelTexture(this.key, c)),
         this.spr.setTexture ? this.spr.setTexture(a) : (this.spr.texture = a));
     };
+    Jewel.prototype.SoltaCamera = function () {
+      var a = this.cam;
+      this.cam = null;
+      if (a && a.jewelCam === this) {
+        a.jewelCam = null;
+        var b = a.turnFocus;
+        b && !a.isInMapDraggin && a.CameraFocusAt(b.x, b.y, !0);
+      }
+    };
     Jewel.prototype.Remove = function () {
+      this.SoltaCamera();
       DragonClock.Remove(this);
       this.parent && this.parent.removeChild(this);
     };
