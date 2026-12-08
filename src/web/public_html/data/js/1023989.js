@@ -38590,7 +38590,8 @@
       DEBUG && console.log("[GameOver] start gp:", d, "add gp:", e);
       this.dn.myPlayerInfo.gp == d && (this.dn.myPlayerInfo.gp += e);
       this.dn.myPlayerInfo.gold == f && (this.dn.myPlayerInfo.gold += h);
-      if (a.getfornexgpintheparams === 1) {
+      // tema WC (gme): sem o contador grande de GP/Gold, as linhas aparecem direto
+      if (a.getfornexgpintheparams === 1 && !$("body").hasClass("wcd")) {
         var w,
           x,
           y = GpForNextRank(d);
