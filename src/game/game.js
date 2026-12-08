@@ -687,7 +687,7 @@ module.exports = class Game {
     var e = {
       v: [self.joia_medidor[0], self.joia_medidor[1]],
       l: self.world.joias.map(function (j) {
-        return [j.id, j.x, j.y, j.tipo];
+        return [j.id, j.x, j.y, j.tipo, j.ang || 0];
       }),
       n: self.joiasNovas || [],
     };

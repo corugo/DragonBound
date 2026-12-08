@@ -37087,7 +37087,7 @@
               f.dragon2d.HitJewel(a.jewels_hit[h][0]);
           if (a.jewels_move)
             for (h = 0; h < a.jewels_move.length; h++)
-              f.dragon2d.MoveJewel(a.jewels_move[h][0], a.jewels_move[h][1], a.jewels_move[h][2]);
+              f.dragon2d.MoveJewel(a.jewels_move[h][0], a.jewels_move[h][1], a.jewels_move[h][2], a.jewels_move[h][3]);
           if (a.jewels_remove)
             for (h = 0; h < a.jewels_remove.length; h++)
               f.dragon2d.RemoveJewel(a.jewels_remove[h]);
@@ -52388,16 +52388,16 @@
         }
     };
     // ---- Joias do modo Jewel (OJewel do GunBound) ----
-    Dragon2D.prototype.CreateJewel = function (a, b, c, d, e) {
+    Dragon2D.prototype.CreateJewel = function (a, b, c, d, e, f) {
       this.world.jewels || (this.world.jewels = {});
       if (this.world.jewels[a]) return this.world.jewels[a];
-      b = new Jewel(b, c, d, e);
+      b = new Jewel(b, c, d, e, f);
       this.world.jewels[a] = b;
       this.camera_container.addChild(b, ZINDEX.mine);
       return b;
     };
-    Dragon2D.prototype.MoveJewel = function (a, b, c) {
-      (a = this.world.jewels && this.world.jewels[a]) && a.FallTo(b, c);
+    Dragon2D.prototype.MoveJewel = function (a, b, c, d) {
+      (a = this.world.jewels && this.world.jewels[a]) && a.FallTo(b, c, d);
     };
     Dragon2D.prototype.HitJewel = function (a) {
       (a = this.world.jewels && this.world.jewels[a]) && a.Play("shock");
@@ -52421,8 +52421,8 @@
         var h = a[f];
         e[h[0]] = !0;
         d[h[0]]
-          ? (d[h[0]].SetTipo(h[3]), d[h[0]].FallTo(h[1], h[2]))
-          : this.CreateJewel(h[0], h[1], h[2], h[3], 0 <= b.indexOf(h[0]) ? -200 : void 0);
+          ? (d[h[0]].SetTipo(h[3]), d[h[0]].FallTo(h[1], h[2], h[4]))
+          : this.CreateJewel(h[0], h[1], h[2], h[3], 0 <= b.indexOf(h[0]) ? -200 : void 0, h[4]);
       }
       for (f in d) e[f] || (d[f].Remove(), delete d[f]);
     };
@@ -56387,9 +56387,11 @@
         c.h
       );
     }
-    function Jewel(a, b, c, d) {
+    function Jewel(a, b, c, d, e) {
       PIXI.DisplayObjectContainer.call(this);
       this.tipo = c;
+      // inclinacao pelo terreno (0x47ce80, graus horario); caindo fica em pe
+      this.ang = e || 0;
       this.key = "jewel" + (c + 1);
       this.meta = JEWEL_META[this.key];
       this.x = a;
@@ -56422,8 +56424,9 @@
         (this.frame = -1),
         this.Play("say"));
     };
-    Jewel.prototype.FallTo = function (a, b) {
+    Jewel.prototype.FallTo = function (a, b, c) {
       this.x = a;
+      void 0 !== c && null !== c && (this.ang = c);
       b != this.targetY && ((this.targetY = b), b > this.y && this.Play("drop"));
     };
     Jewel.prototype.Update = function (a) {
@@ -56433,6 +56436,7 @@
         this.y = Math.min(this.targetY, this.y + this.vy * a);
         this.y >= this.targetY && ((this.vy = 0), (this.anim = ""), this.Play("normal"));
       } else this.y > this.targetY && (this.y = this.targetY);
+      this.rotation = this.y < this.targetY ? 0 : (this.ang * Math.PI) / 180;
       var b = JEWEL_ANIMS[this.anim] || JEWEL_ANIMS.normal;
       this.t += a;
       var c = Math.floor(this.t / JEWEL_FRAME_MS);

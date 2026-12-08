@@ -1849,6 +1849,29 @@ jumps:[],
     return yy >= m.h ? null : yy;
   }
 
+  // 0x47ce80: inclinacao da joia pelo terreno. Mede o chao (0x4479d0, 1o
+  // pixel solido de y-10 para baixo; 10000 se nao ha) em x-10, x e x+10. Um
+  // lado mais de 20 px abaixo do centro e espelhado pelo outro (os dois = reta)
+  // e o angulo e atan(20, dir - esq) da tabela 0x52b7c0. Devolve graus no
+  // sentido horario da tela (o que o cliente gira).
+  joiaAngulo(j) {
+    const m = this.map;
+    const chao = (x, y) => {
+      if (x < 0 || x >= m.w) return 10000;
+      for (let yy = Math.max(0, y); yy < m.h; yy++) if (m.IsPixel(x, yy)) return yy;
+      return 10000;
+    };
+    const y0 = j.y - JOIA_MEIA_L;
+    const c = chao(j.x, y0);
+    let e = chao(j.x - JOIA_MEIA_L, y0), d = chao(j.x + JOIA_MEIA_L, y0);
+    const lim = c + JOIA_ALT;
+    if (lim < e && lim < d) e = d = c;
+    else if (lim < e && d < lim) e = 2 * c - d;
+    else if (lim < d && e < lim) d = 2 * c - e;
+    const a = GBPhysics.atanTab(2 * JOIA_MEIA_L, d - e);
+    return a === 0 ? 0 : a > 180 ? 360 - a : -a;
+  }
+
   // 0x43feb0(x, tipo, doCeu): HP pelo tipo; doCeu = cai de y = 0, senao
   // pousa no 1o solido abaixo. Sem chao ela some sem pontuar.
   criaJoia(x, tipo) {
@@ -1859,6 +1882,7 @@ jumps:[],
     if (y == null) return null;
     // turnos: contador +0xc0 (0x4425a0 soma 1 no inicio de cada turno)
     const j = { id: ++this.joiaSeq, x: x, y: y, tipo: tipo, hp: JOIA_HP[tipo], dano: 0, ultimo: null, turnos: 0 };
+    j.ang = this.joiaAngulo(j);
     this.joias.push(j);
     return j;
   }
@@ -1892,6 +1916,11 @@ jumps:[],
         }
       }
     }
+    // Quebra primeiro, onde ela estava (0x47d870 testa o HP antes da queda):
+    // senao o chao que a explosao levou faria a joia quebrar la embaixo.
+    for (const j of self.joias) {
+      if (!j.done && j.dano >= j.hp && j.ultimo) self.quebraJoia(j, slot);
+    }
     for (const j of self.joias) {
       if (j.done) continue;
       const y = self.joiaChao(j.x, j.y);
@@ -1904,11 +1933,13 @@ jumps:[],
         }
         continue;
       }
-      if (y !== j.y) {
-        j.y = y;
-        if (slot) (slot.jewels_move = slot.jewels_move || []).push([j.id, j.x, y]);
+      const ya = j.y;
+      j.y = y;
+      const ang = self.joiaAngulo(j);
+      if (y !== ya || ang !== j.ang) {
+        j.ang = ang;
+        if (slot) (slot.jewels_move = slot.jewels_move || []).push([j.id, j.x, y, ang]);
       }
-      if (j.dano >= j.hp && j.ultimo) self.quebraJoia(j, slot);
     }
     self.joias = self.joias.filter((j) => !j.done);
   }
