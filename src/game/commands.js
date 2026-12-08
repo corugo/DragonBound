@@ -5201,6 +5201,19 @@ module.exports = class Commands {
           }
           break;
         }
+        case "/morrer": {
+          // Teste (rank 31): morre como quem cai do mapa (revive/joias).
+          var gM = self.account.room && self.account.room.game;
+          var pM = self.account.player;
+          if (pM.rank === 31 && gM && !gM.game_endx && pM.is_alive === 1) {
+            if (gM.map) pM.y = gM.map.h + 100;
+            pM.setAlive(0);
+            self.gameserver.pushToRoom(self.account.room.id, new Message.gameUpdate(self.account));
+            gM.checkDead();
+            if (!gM.game_endx && gM.turn_player == pM.position) gM.gamePass(self.account);
+          }
+          break;
+        }
         case "/end_game": {
           if (self.account.player.rank === 31)
             self.account.room.game.checkDead();

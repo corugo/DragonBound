@@ -38266,6 +38266,9 @@
                 void 0 != b.drop_x ? [b.drop_x, b.wind_p, b.wind_a] : void 0),
                 c.ChangeDelay(b.delay, this.turn_number),
                 this.UpdateTurnList();
+            // voltou sem ter marcado o ponto (prazo vencido / revive forcado):
+            // o painel "Select Location" ficava por cima do mapa e travava os cliques
+            b.player_number == this.my_player_number && this.HideClickToRevive();
         }
       }
     };
@@ -41668,6 +41671,7 @@
           function (a) {
             a = JSON.parse(BufferToString(ConcatBuffers(a)));
             var b = a.shift();
+            if (!R[b]) { console.error("opcode sem handler", b, JSON.stringify(a).slice(0, 300)); return; }
             R[b].apply(window, a);
           },
           function (a) {
