@@ -1141,7 +1141,14 @@ module.exports = class Game {
     self.turns_pass++;
     self.turns_pass_sudden++;
     let players = [];
-    if (self.turns_pass_sudden == self.sudden - 1) {
+    // Morte subita pelo MESMO numero de turno que o cliente usa (lastturn =
+    // next_turn_number): o contador proprio (turns_pass_sudden) ficava atras
+    // quando o renascer do Score avancava o lastturn, e o cliente anunciava a
+    // morte subita turnos antes do servidor ligar o tiro duplo. ">=" com marca
+    // para nao perder o aviso se o turno pular.
+    const turnoSD = self.lastturn;
+    if (!self._dualSDAvisado && turnoSD >= self.sudden - 1) {
+      self._dualSDAvisado = true;
       self.gameserver.pushBroadcastChat(
         new Message.chatResponse(self, "Dual ativado", Types.CHAT_TYPE.SYSTEM),
         self
@@ -1152,7 +1159,8 @@ module.exports = class Game {
           player.DUAL = 1;
         }
       });
-    } else if (self.turns_pass_sudden > self.sudden - 1) {
+    }
+    if (turnoSD > self.sudden - 1) {
       // Morte subita nao aplica mais dano por rodada; apenas libera o tiro
       // de sudden death. O cliente tambem teve o ReduceHPby removido.
       self.suddenShoot = true;

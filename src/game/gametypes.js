@@ -1307,7 +1307,7 @@ Types.MOBILES = [
           ss: true,
           thor: [
             {
-              addtime: 300,
+              addtime: 0, // gme 0x4515e0: o raio sai no tick em que a varredura acha o jogador (era 300 ms)
               pala_bunge: [20, 10],
               explode: Types.EXPLODE.ADUKA1_THOR,
               modifiers: {
