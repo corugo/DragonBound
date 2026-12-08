@@ -7,6 +7,7 @@ var GBPhysics = require("./lib/gbPhysics");
 // a distancia em que ela "acorda" na animacao.
 const MINE_RADIUS = 8;
 var Logger = require("./lib/logger");
+var GP = require("./lib/gpOriginal");
 var Message = require("./lib/message");
 var Shoot = require("./lib/shoot");
 /*============[BUNGE]*============*/
@@ -88,197 +89,11 @@ module.exports = class World {
 
     this.chat_complete = false;
 
-    this.gp_kill = 2;
-    this.gold_kill = 2300;
-
-    this.gpDoubleKill = 5;
-    this.goldDoubleKill = 500;
-
-    this.gpTripleKill = 7;
-    this.goldTripleKill = 999;
-
-    this.gpTeamKill = -4;
-    this.goldTeamKill = -2000;
-
-    this.gold_good = 50;
-    this.gold_excellent = 100;
-
-    this.gp_lose = 3;
-    this.gold_lose = 250;
-
-    this.gold_penalty = -250;
-    this.gp_penalty = -1;
-
-    this.gp_bunge_bonus = 2;
-    this.gold_bunge_bonus = 2300;
-
-    this.gp_bunge_penalty = -2;
-    this.gold_bunge_penalty = -250;
-
-    this.gpHighAngle = 0;
-    this.goldHighAngle = 50;
-
-    this.gpUltraHighAngle = 0;
-    this.goldUltraHighAngle = 100;
-
-    this.gpDamage1000 = 1;
-    this.goldDamage1000 = 1000;
-
-    this.gpDamage2000 = 2;
-    this.goldDamage2000 = 2000;
-
-    this.gpDamage3000 = 4;
-    this.goldDamage3000 = 3000;
-
-    this.gp;
-    this.gold;
+    // GP/gold: regras do GunBound original em lib/gpOriginal.js.
+    // Dano acumulado na partida por user_id (bonus de 1000/2000/3000).
+    this.danoPartida = {};
 
     this.recetBonos();
-
-    /*this.team_a_gp = 10;
-        this.team_a_count = 1000;
-        this.team_b_gp = 12;
-        this.team_b_count = 1200;
-        this.team_bots_count = 13;*/
-
-    if (gameserver.evento200 === true) {
-      this.gp_kill = 74;
-      this.gold_kill = 4600;
-
-      this.gold_good = 100;
-      this.gold_excellent = 200;
-
-      this.gp_lose = -6;
-      this.gold_lose = 500;
-
-      this.gold_penalty = -500;
-      this.gp_penalty = -2;
-
-      this.gp_bunge_bonus = 4;
-      this.gold_bunge_bonus = 4600;
-
-      this.gp_bunge_penalty = -103;
-      this.gold_bunge_penalty = -500;
-      //============[BUNGE]============*/
-    }
-
-    if (
-      this.game.room.game_mode === Types.GAME_MODE.BOSS &&
-      gameserver.evento200 === false
-    ) {
-      this.gp_kill = 28;
-      this.gold_kill = 2300;
-
-      this.gold_good = 50;
-      this.gold_excellent = 100;
-
-      this.gp_lose = -3;
-      this.gold_lose = 250;
-
-      this.gold_penalty = -250;
-      this.gp_penalty = -3;
-
-      this.gp_bunge_bonus = 3;
-      this.gold_bunge_bonus = 2300;
-
-      this.gp_bunge_penalty = -90;
-      this.gold_bunge_penalty = -220;
-      //============[BUNGE]============*/
-    }
-
-    if (
-      this.game.room.game_mode === Types.GAME_MODE.BOSS &&
-      gameserver.evento200 === true
-    ) {
-      this.gp_kill = 64;
-      this.gold_kill = 4600;
-
-      this.gold_good = 100;
-      this.gold_excellent = 200;
-
-      this.gp_lose = -6;
-      this.gold_lose = 500;
-
-      this.gold_penalty = -500;
-      this.gp_penalty = -6;
-
-      this.gp_bunge_bonus = 6;
-      this.gold_bunge_bonus = 4600;
-
-      this.gp_bunge_penalty = -105;
-      this.gold_bunge_penalty = -440;
-      //============[BUNGE]============*/
-    }
-    //===========================================/
-    if (gameserver.evento500 === true) {
-      this.gp_kill = 25;
-      this.gold_kill = 12500;
-
-      this.gold_good = 250;
-      this.gold_excellent = 500;
-
-      this.gp_lose = 25;
-      this.gold_lose = 100;
-
-      this.gold_penalty = -250;
-      this.gp_penalty = -5;
-
-      this.gp_bunge_bonus = 25;
-      this.gold_bunge_bonus = 5000;
-
-      this.gp_bunge_penalty = -75;
-      this.gold_bunge_penalty = -25000;
-      //============[BUNGE]============*/
-    }
-
-    if (
-      this.game.room.game_mode === Types.GAME_MODE.BOSS &&
-      gameserver.evento500 === true
-    ) {
-      this.gp_kill = 15;
-      this.gold_kill = 11500;
-
-      this.gold_good = 250;
-      this.gold_excellent = 500;
-
-      this.gp_lose = 15;
-      this.gold_lose = 50;
-
-      this.gold_penalty = -250;
-      this.gp_penalty = -5;
-
-      this.gp_bunge_bonus = 75;
-      this.gold_bunge_bonus = 4000;
-
-      this.gp_bunge_penalty = -75;
-      this.gold_bunge_penalty = -25000;
-      //============[BUNGE]============*/
-    }
-
-    if (
-      this.game.room.game_mode === Types.GAME_MODE.BOSS &&
-      gameserver.roomGPS === true
-    ) {
-      if (game.room.id < 5) {
-        this.gp_kill = 82;
-        this.gold_excellent = 4800;
-
-        this.gold_good = 100;
-        this.gold_excellent = 200;
-
-        this.gp_lose = -8;
-        this.gold_lose = 500;
-
-        this.gold_penalty = -500;
-        this.gp_penalty = -6;
-
-        this.gp_bunge_bonus = 25;
-        this.gold_bunge_bonus = 4700;
-
-        this.gp_bunge_penalty = -105;
-        this.gold_bunge_penalty = -440;
-      }
-    }
   }
 
   start() {
@@ -860,7 +675,6 @@ jumps:[],
                     penalty = true;
                   }
 
-                  if (self.game.room.no_bonus_user) self.gp_kill = 0;
                   if (distf.t <= 60 && shoot.heal) {
                     //distancia
                     heal -= distf.t / 2;
@@ -1026,19 +840,8 @@ jumps:[],
                         }
                       }
 
-                      if (penalty) {
-                        self.bonos.teamDamage = [
-                          Types.GAMEMSG.team_damage_penalty,
-                          self.gold_penalty,
-                          self.gp_penalty,
-                        ];
-                      } else {
-                        self.bonos.damage = [
-                          Types.GAMEMSG.good_shot,
-                          self.gold_good,
-                          0,
-                        ];
-                      }
+                      // Bonus de tiro/dano (Good/Excellent/Team Damage...) saem
+                      // dos danos do turno em procesBonos (lib/gpOriginal.js).
 
                       // Nao mata na hora: o personagem fica em campo ate o ULTIMO
                       // tiro da rodada terminar, para tomar (e acumular) os demais
@@ -1078,7 +881,6 @@ jumps:[],
                       player.setAlive(0);
                       player.cause_by = shoot.account.player.game_id;
                       BotChat.onKill(shoot.account, player, self.game && self.game.room);
-                      self.chat.push(Types.GAMEMSG.bunge_bonus);
                       self.chat.push(Types.GAMEMSG.x_bunge_y);
                       self.chat.push(player.game_position);
                       self.bonos.kills.push([
@@ -1086,20 +888,7 @@ jumps:[],
                         false,
                         penalty,
                       ]);
-                      shoot.account.player.addWinGoldWinGp(
-                        self.gold_bunge_bonus,
-                        self.gp_bunge_bonus
-                      );
                       self.chat.push(Types.GAMEMSG.bbp_fantastic_shot);
-                      if (penalty && !self.bonos.suicideBunge) {
-                        //Logger.data("BUNGE CODE #1.1");
-                        self.bonos.suicideBunge = true;
-                        self.chat.push(Types.GAMEMSG.suicide_penalty_bunge);
-                        shoot.account.player.addWinGoldWinGp(
-                          self.gold_bunge_penalty,
-                          self.gp_bunge_penalty
-                        );
-                      }
                       //Logger.log("Status: "+player.is_alive+" -  Player: "+player.game_id);
                       account.update();
                     } else {
@@ -1359,112 +1148,105 @@ jumps:[],
   onShootComplete(callback) {
     this.shoot_complete = callback;
   }
-  procesBonos(data) {
-    //	console.log({is:"proces bonos in ",data:data});
-    return this.addKillsBonus(data)
-      .then((data) => {
-        //console.log({is:"add kills bonus", data:data});
-        return this.addMultiKillBonus(data);
-      })
-      .then((data) => {
-        return this.addAngleBonus(data);
-      })
-      .then((data) => {
-        //console.log({is:"set dead bonus",data:data});
-        return this.addGeneralBonus(data);
-      }) /*
-		.then((data)=>{
-			//console.log({is:"add general bonus", data:data});
-			return data
-		})*/
-      .catch((error) => {
-        //console.log({is:"world shoot Error",error:error})
-        return false;
-      });
+  // Mapa posicao -> player (jogadores e bots) da sala.
+  jogadoresPorPosicao() {
+    const m = {};
+    const room = this.game && this.game.room;
+    if (!room) return m;
+    const pega = function (acc) {
+      if (acc && acc.player) m[acc.player.game_position] = acc.player;
+    };
+    room.forPlayers(pega);
+    if (room.forBots) room.forBots(pega);
+    return m;
   }
-  addKillsBonus(data) {
-    let self = this;
-    let kills = data.bonos.kills;
-    return new Promise((resolve) => {
-      data.bonos.ValidKills = 0;
-      for (let i = 0; i < kills.length; i++) {
-        //	console.log({is:"kill bonus",data: kills[i]});
-        if (kills[i][1]) {
-          data.chat.push(
-            Types.GAMEMSG.bbp_great_shot,
-            Types.GAMEMSG.x_killed_y,
-            kills[i][0]
-          );
-          data.account.player.addWinGoldWinGp(self.gold_kill, self.gp_kill);
-        }
-        if (!kills[i][2]) data.bonos.ValidKills += 1;
+
+  // Bonus de GP/gold do turno, como o GunBound.gme (ver lib/gpOriginal.js).
+  // Tudo calculado aqui no servidor a partir do que o servidor simulou.
+  procesBonos(data) {
+    const self = this;
+    return new Promise(function (resolve) {
+      try {
+        self.calcularBonosTurno(data);
+      } catch (e) {
+        Logger.info("procesBonos: " + (e && e.stack ? e.stack : e));
       }
       resolve(data);
     });
   }
-  addMultiKillBonus(data) {
-    if (data.bonos.ValidKills > 1) {
-      let bono;
-      if (data.bonos.ValidKills == 2)
-        bono = [
-          Types.GAMEMSG.double_kill,
-          this.goldDoubleKill,
-          this.gpDoubleKill,
-        ];
-      else
-        bono = [
-          Types.GAMEMSG.triple_kill,
-          this.goldTripleKill,
-          this.gpTripleKill,
-        ];
-      data.chat.push(bono[0]);
-      data.account.player.addWinGoldWinGp(bono[1], bono[2]);
-    }
-    return data;
-  }
-  addAngleBonus(data) {
-    if (data.bonos.damage && !data.bonos.teamDamage) {
-      if (
-        (Math.abs(data.shoots_data[0].s[2]) >= 70 &&
-          Math.abs(data.shoots_data[0].s[2]) < 80) ||
-        (Math.abs(data.shoots_data[0].s[2]) <= 110 &&
-          Math.abs(data.shoots_data[0].s[2]) > 100)
-      ) {
-        data.chat.push(Types.GAMEMSG.high_ang);
-        data.account.player.addWinGoldWinGp(
-          this.goldHighAngle,
-          this.gpHighAngle
-        );
-      } else if (
-        Math.abs(data.shoots_data[0].s[2]) >= 80 &&
-        Math.abs(data.shoots_data[0].s[2]) <= 100
-      ) {
-        data.chat.push(Types.GAMEMSG.ultra_high_ang);
-        data.account.player.addWinGoldWinGp(
-          this.goldUltraHighAngle,
-          this.gpUltraHighAngle
-        );
+
+  calcularBonosTurno(data) {
+    const atirador = data.account && data.account.player;
+    if (!atirador) return;
+    const room = this.game && this.game.room;
+    const semGp = !!(room && room.no_bonus_user);
+    const porPos = this.jogadoresPorPosicao();
+    const dar = function (nome, msg) {
+      const b = GP.BONUS[nome];
+      atirador.addWinGoldWinGp(b[1], semGp && b[0] > 0 ? 0 : b[0]);
+      if (msg !== undefined) data.chat.push(msg);
+    };
+
+    // Danos do turno: em inimigos e em aliados (o proprio atirador nao conta).
+    let danoInimigo = 0;
+    let danoAliado = 0;
+    for (const sd of data.shoots_data || []) {
+      for (const d of (sd && sd.damages) || []) {
+        if (!d || d.heal || !(d.damage > 0)) continue;
+        const alvo = porPos[d.n];
+        if (!alvo || alvo === atirador) continue;
+        if (alvo.team === atirador.team) danoAliado += d.damage;
+        else danoInimigo += d.damage;
       }
     }
-    return data;
-  }
-  addGeneralBonus(data) {
-    return new Promise((resolve) => {
-      Object.keys(data.bonos).forEach((value, index, array) => {
-        if (data.bonos[value].length == 3) {
-          data.chat.push(data.bonos[value][0]);
-          data.account.player.addWinGoldWinGp(
-            data.bonos[value][1],
-            data.bonos[value][2]
-          );
+
+    // Mortes do turno: kills[i] = [posicao, porDano, mesmoTime].
+    let killsInimigo = 0;
+    const vistos = {};
+    for (const k of data.bonos.kills) {
+      if (vistos[k[0]]) continue;
+      vistos[k[0]] = true;
+      const vitima = porPos[k[0]];
+      const porDano = !!k[1];
+      if (porDano) data.chat.push(Types.GAMEMSG.bbp_great_shot, Types.GAMEMSG.x_killed_y, k[0]);
+      if (vitima === atirador) {
+        if (!porDano) dar("suicide_bunge", Types.GAMEMSG.suicide_penalty_bunge);
+      } else if (vitima && vitima.team === atirador.team) {
+        dar("team_kill", Types.GAMEMSG.team_kill_penalty);
+      } else {
+        killsInimigo++;
+        if (porDano) dar("kill", Types.GAMEMSG.ending_bonus);
+        else dar("bunge", Types.GAMEMSG.bunge_bonus);
+      }
+    }
+    if (killsInimigo >= 2) dar("double_kill", Types.GAMEMSG.double_kill);
+
+    if (danoAliado > GP.TEAM_DAMAGE_MIN) dar("team_damage", Types.GAMEMSG.team_damage_penalty);
+
+    if (danoInimigo > 0) {
+      for (const [min, nome] of GP.SHOT_TIERS)
+        if (danoInimigo > min) {
+          dar(nome, Types.GAMEMSG[nome]);
+          break;
         }
-        if (index === array.length - 1) {
-          //console.log({is:"return",data:data});
-          resolve(data);
-        }
-      });
-    });
+      if (danoAliado === 0 && data.shoots_data[0] && data.shoots_data[0].s) {
+        const ang = Math.abs(data.shoots_data[0].s[2]);
+        if (ang >= 80 && ang <= 100) dar("ultra_high_angle", Types.GAMEMSG.ultra_high_ang);
+        else if ((ang >= 70 && ang < 80) || (ang > 100 && ang <= 110))
+          dar("high_angle", Types.GAMEMSG.high_ang);
+      }
+      // 1000/2000/3000 de dano acumulado na partida.
+      const id = atirador.user_id;
+      const acc = this.danoPartida[id] || (this.danoPartida[id] = { dano: 0, nivel: 0 });
+      acc.dano += danoInimigo;
+      while (acc.nivel < GP.DAMAGE_TIERS.length && acc.dano > GP.DAMAGE_TIERS[acc.nivel][0]) {
+        const nome = GP.DAMAGE_TIERS[acc.nivel][1];
+        dar(nome, Types.GAMEMSG[nome]);
+        acc.nivel++;
+      }
+    }
   }
+
   // Efetiva as mortes que ficaram pendentes durante a rodada.
   applyPendingDeaths() {
     var self = this;

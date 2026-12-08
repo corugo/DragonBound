@@ -484,15 +484,6 @@ module.exports = class Room {
                                         }
                                     }
 								}
-								self.win_team_gp = self.team_b_count==1 ? 34 :self.team_b_count==2 ? 56 : self.team_b_count==3 ? 68 : self.team_b_count==4 ? 70 : 0;
-								if (self.gameserver.evento200 === true || self.event_game_room === 1)
-									self.win_team_gp *= 2;
-								if (self.no_bonus_user)
-									self.win_team_gp = parseInt(Math.abs(self.win_team_gp / 100));
-								
-								self.win_team_gpb = self.team_bots_count==1 ? 29 :self.team_bots_count==2 ? 42 : self.team_bots_count==3 ? 52 : self.team_bots_count==4 ? 62 : 0;
-								if (self.gameserver.evento200 === true || self.event_game_room === 1)
-									self.win_team_gpb *= 2;
 								self.turn_list.push({
 									user_id: account.player.user_id,
 									team: account.player.team,

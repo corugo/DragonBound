@@ -37514,7 +37514,7 @@
             break;
           case GAMEMSG.ultra_high_ang:
             ChatReceived(
-              b + " [" + l.t("Ultra High Angle Bonus") + "] +100Gold",
+              b + " [" + l.t("Ultra High Angle Bonus") + "] +30Gold",
               "",
               CHAT_TYPE_GOLD,
               void 0,
@@ -37523,7 +37523,7 @@
             break;
           case GAMEMSG.high_ang:
             ChatReceived(
-              b + " [" + l.t("High Angle Bonus") + "] +50Gold",
+              b + " [" + l.t("High Angle Bonus") + "] +15Gold",
               "",
               CHAT_TYPE_GOLD,
               void 0,
@@ -37532,7 +37532,7 @@
             break;
           case GAMEMSG.excellent_shot:
             ChatReceived(
-              b + " [" + l.t("Excellent Shot Bonus") + "] +100Gold",
+              b + " [" + l.t("Excellent Shot Bonus") + "] +50Gold",
               "",
               CHAT_TYPE_GOLD,
               void 0,
@@ -37541,7 +37541,7 @@
             break;
           case GAMEMSG.good_shot:
             ChatReceived(
-              b + " [" + l.t("Good Shot Bonus") + "] +50Gold",
+              b + " [" + l.t("Good Shot Bonus") + "] +20Gold",
               "",
               CHAT_TYPE_GOLD,
               void 0,
@@ -37550,7 +37550,7 @@
             break;
           case GAMEMSG.shot_bonus:
             ChatReceived(
-              b + " [" + l.t("Shot Bonus") + "] +25Gold",
+              b + " [" + l.t("Shot Bonus") + "] +10Gold",
               "",
               CHAT_TYPE_GOLD,
               void 0,
@@ -37595,7 +37595,7 @@
             break;
           case GAMEMSG.team_damage_penalty:
             ChatReceived(
-              b + " [" + l.t("Team Damage Penalty") + "] -250Gold -1GP",
+              b + " [" + l.t("Team Damage Penalty") + "] -25Gold -1GP",
               "",
               CHAT_TYPE_DEAD,
               void 0,
@@ -37634,7 +37634,7 @@
             break;
           case GAMEMSG.damage_2000:
             ChatReceived(
-              b + " [2000 " + l.t("damage achieved") + "] +200Gold +2GP",
+              b + " [2000 " + l.t("damage achieved") + "] +100Gold +2GP",
               "",
               CHAT_TYPE_GOLD,
               void 0,
@@ -37643,7 +37643,7 @@
             break;
           case GAMEMSG.damage_3000:
             ChatReceived(
-              b + " [3000 " + l.t("damage achieved") + "] +300Gold +4GP",
+              b + " [3000 " + l.t("damage achieved") + "] +100Gold +4GP",
               "",
               CHAT_TYPE_GOLD,
               void 0,
@@ -37662,7 +37662,7 @@
             break;
           case GAMEMSG.double_kill:
             ChatReceived(
-              b + " [" + l.t("Double Kill Bonus") + "] +500Gold +5GP",
+              b + " [" + l.t("Double Kill Bonus") + "] +500Gold +4GP",
               "",
               CHAT_TYPE_GOLD,
               void 0,
@@ -37672,7 +37672,7 @@
             break;
           case GAMEMSG.ending_bonus:
             ChatReceived(
-              b + " [" + l.t("Ending Bonus") + "] +400Gold +2GP",
+              b + " [" + l.t("Ending Bonus") + "] +100Gold +1GP",
               "",
               CHAT_TYPE_GOLD,
               void 0,
@@ -37681,7 +37681,7 @@
             break;
           case GAMEMSG.bunge_bonus:
             ChatReceived(
-              b + " [" + l.t("Bunge Shot Bonus") + "] +200Gold +1GP",
+              b + " [" + l.t("Bunge Shot Bonus") + "] +100Gold +1GP",
               "",
               CHAT_TYPE_GOLD,
               void 0,
@@ -37690,7 +37690,7 @@
             break;
           case GAMEMSG.suicide_penalty:
             ChatReceived(
-              b + " [" + l.t("Suicide Penalty") + "] -5000Gold -10GP",
+              b + " [" + l.t("Suicide Penalty") + "] -50Gold -1GP",
               "",
               CHAT_TYPE_DEAD,
               void 0,
@@ -37720,7 +37720,7 @@
               b +
                 " [" +
                 l.t("Suicide Penalty") +
-                "] -5000Gold -10GP (" +
+                "] -50Gold -1GP (" +
                 l.t("bunge") +
                 ")",
               "",
@@ -37731,7 +37731,7 @@
             break;
           case GAMEMSG.team_kill_penalty:
             ChatReceived(
-              b + " [Team Kill Penalty] -2000Gold -4GP",
+              b + " [Team Kill Penalty] -50Gold -2GP",
               "",
               CHAT_TYPE_DEAD,
               void 0,

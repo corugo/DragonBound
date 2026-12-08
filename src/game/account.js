@@ -2536,12 +2536,8 @@ module.exports = class Account {
                   }
                 });
             }
-            self.gameserver.db.updateLeftByIdAcc(
-              1500,
-              5,
-              1,
-              self.player.user_id
-            );
+            // O original nao tira GP/gold de quem sai: so conta a derrota.
+            self.gameserver.db.updateLeftByIdAcc(0, 0, 1, self.player.user_id);
             //Logger.info('User: '+self.player.game_id+' has left the Room: '+self.room_number);
             /*if (self.room.game) {
 								if (self.room.player_count === 2) {
@@ -5478,26 +5474,8 @@ module.exports = class Account {
         });
     }
 
-    var gp_power = 0;
-    var plusgp = 0;
-    var relation_status = 0;
-    var lucky_egg_gp = 0;
-    if (self.player.power_user === 1)
-      gp_power = parseInt(Math.round((10 * self.player.win_gp) / 100));
-    if (self.lucky_egg_left() > 0) lucky_egg_gp = self.player.win_gp;
-    if (self.player.plus10gp === 1)
-      plusgp = parseInt(Math.round((10 * self.player.win_gp) / 100));
-    if (self.player.relationship_status === "f")
-      relation_status = parseInt(Math.round((10 * self.player.win_gp) / 100));
-    if (self.player.relationship_status === "e")
-      relation_status = parseInt(Math.round((20 * self.player.win_gp) / 100));
-    if (self.player.relationship_status === "m")
-      relation_status = parseInt(Math.round((30 * self.player.win_gp) / 100));
-
-    self.player.win_gp = parseInt(
-      Math.round(gp_power + plusgp + relation_status + lucky_egg_gp) +
-        self.player.win_gp
-    );
+    // win_gp/win_gold ja vem finalizados de Game.recompensaFimDeJogo (fator,
+    // evento, Power User e itens): aqui so grava.
     self.player.gp = parseInt(self.player.gp + self.player.win_gp); // GPs Ganados.
     self.gameserver.db.updateUser(self).then(function (data) {
       if (data.error_mysql || data.error_querry) {

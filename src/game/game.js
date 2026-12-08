@@ -10,6 +10,7 @@ var thorControl = require("./lib/thorControl");
 var BotChat = require("./lib/botChat");
 var GBPhysics = require("./lib/gbPhysics");
 var weatherControl = require("./lib/weatherControl");
+var GP = require("./lib/gpOriginal");
 const { forEach } = require("underscore");
 
 // Game
@@ -19,6 +20,14 @@ module.exports = class Game {
     this.id = id;
     this.room = room;
     this.gameserver = gameserver;
+    // PlayStartMen do original: conta depois que a sala termina de montar.
+    this.play_start_men = 0;
+    this.recompensaPaga = false;
+    setImmediate(function () {
+      try {
+        self.play_start_men = self.contarJogadores();
+      } catch (e) {}
+    });
     this.wind_power = 0; //Reloj de viento
     this.wind_angle = 90;
 
@@ -573,6 +582,52 @@ module.exports = class Game {
     return seguiu;
   }
 
+  // Quantos jogadores (com bots) comecaram a partida: base do bonus de vitoria.
+  contarJogadores() {
+    let n = 0;
+    const conta = function (acc) {
+      if (acc && acc.player) n++;
+    };
+    this.room.forPlayers(conta);
+    if (this.room.forBots) this.room.forBots(conta);
+    return n;
+  }
+
+  // Fim de partida no servidor, como o GunBound.gme (FUN_0040e7d0):
+  // bonus de vitoria por PlayStartMen e depois, para cada jogador, o fator
+  // (ScoreFactor/GoldFactor) sobre o total acumulado. Ver lib/gpOriginal.js.
+  recompensaFimDeJogo(vencedor) {
+    const self = this;
+    const room = self.room;
+    if (self.recompensaPaga) return;
+    self.recompensaPaga = true;
+    // Sala de evento premia o time que perdeu (comportamento do fork).
+    const premiado = room.event_game_room === 1 ? 1 - vencedor : vencedor;
+    const inicio = Math.max(self.play_start_men || 0, self.contarJogadores());
+    const win = GP.winBonus(inicio);
+    const gs = self.gameserver || {};
+    // Bonus de evento (%) entra antes do fator, como o evento da sala no original.
+    const evento = gs.evento500 ? 400 : gs.evento200 || room.event_game_room === 1 ? 100 : 0;
+    const finaliza = function (acc) {
+      const p = acc && acc.player;
+      if (!p) return;
+      if (p.team === premiado && !room.free_kill)
+        p.addWinGoldWinGp(win[1], room.no_bonus_user ? 0 : win[0]);
+      // Itens/estado do fork somam no bonus de evento de GP.
+      let evGp = evento;
+      if (p.plus10gp === 1) evGp += 10;
+      if (p.relationship_status === "f") evGp += 10;
+      else if (p.relationship_status === "e") evGp += 20;
+      else if (p.relationship_status === "m") evGp += 30;
+      if (typeof acc.lucky_egg_left === "function" && acc.lucky_egg_left() > 0) evGp += 100;
+      const pu = p.power_user === 1;
+      p.win_gp = GP.finalizarGp(p.win_gp || 0, evGp, pu);
+      p.win_gold = GP.finalizarGold(p.win_gold || 0, evento, pu);
+    };
+    room.forPlayers(finaliza);
+    if (room.forBots) room.forBots(finaliza);
+  }
+
   checkDead() {
     var self = this;
     if (self.game_endx) return null;
@@ -606,9 +661,6 @@ module.exports = class Game {
       //enviar win team a
       if (self.room.event_game_room === 1) {
         self.room.forPlayerB(function (account) {
-          if (self.room.free_kill) self.room.win_team_gp = 0;
-          account.player.addWinGoldWinGp(0, self.room.win_team_gp);
-          account.player.addWinGoldWinGp(0, self.room.win_team_gpb);
           /* ================================================= */
           var increase = 1;
           self.room.forPlayerA(function (account_win) {
@@ -640,16 +692,11 @@ module.exports = class Game {
           /* ================================================= */
         });
         self.room.forPlayerA(function (account) {
-          account.player.addWinGoldWinGp(0, self.world.gp_lose);
         });
       } else {
         self.room.forPlayerA(function (account) {
-          if (self.room.free_kill) self.room.win_team_gp = 0;
-          account.player.addWinGoldWinGp(0, self.room.win_team_gp);
-          account.player.addWinGoldWinGp(0, self.room.win_team_gpb);
         });
         self.room.forPlayerB(function (account) {
-          account.player.addWinGoldWinGp(0, self.world.gp_lose);
           var increase = 1;
           self.room.forPlayerA(function (account_win) {
             if (typeof account_win !== "undefined") {
@@ -688,6 +735,7 @@ module.exports = class Game {
           }
         });
       }
+      self.recompensaFimDeJogo(0);
       self.gameserver.pushToRoom(
         self.room.id,
         new Message.gameOver(self.room, 0, self.room.player_left_room)
@@ -700,9 +748,6 @@ module.exports = class Game {
       //enviar win team b
       if (self.room.event_game_room === 1) {
         self.room.forPlayerA(function (account) {
-          if (self.room.free_kill) self.room.win_team_gp = 0;
-          account.player.addWinGoldWinGp(0, self.room.win_team_gp);
-          account.player.addWinGoldWinGp(0, self.room.win_team_gpb);
           /* ================================================= */
           var increase = 1;
           self.room.forPlayerB(function (account_win) {
@@ -734,16 +779,11 @@ module.exports = class Game {
           /* ================================================= */
         });
         self.room.forPlayerB(function (account) {
-          account.player.addWinGoldWinGp(0, self.world.gp_lose);
         });
       } else {
         self.room.forPlayerB(function (account) {
-          if (self.room.free_kill) self.room.win_team_gp = 0;
-          account.player.addWinGoldWinGp(0, self.room.win_team_gp);
-          account.player.addWinGoldWinGp(0, self.room.win_team_gpb);
         });
         self.room.forPlayerA(function (account) {
-          account.player.addWinGoldWinGp(0, self.world.gp_lose);
           var increase = 1;
           self.room.forPlayerB(function (account_win) {
             if (typeof account_win !== "undefined") {
@@ -782,6 +822,7 @@ module.exports = class Game {
           }
         });
       }
+      self.recompensaFimDeJogo(1);
       self.gameserver.pushToRoom(
         self.room.id,
         new Message.gameOver(self.room, 1, self.room.player_left_room)

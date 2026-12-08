@@ -525,30 +525,15 @@ Messages.gameOver = Message.extend({
         this.data = [];
         this.room.forPlayers(function (account) {
             let player = account.player;
-            let gp_power = 0;
-            let lucky_egg_gp = 0;
-            let plusgp = 0;
-            let relation_status = 0;
-            if (player.power_user === 1)
-                gp_power = parseInt(Math.round(10 * player.win_gp / 100));
-            if (player.plus10gp === 1)
-                plusgp = parseInt(Math.round(10 * player.win_gp / 100));
-            if (player.relationship_status === 'f')
-                relation_status = parseInt(Math.round(10 * player.win_gp / 100));
-            if (player.relationship_status === 'e')
-                relation_status = parseInt(Math.round(20 * player.win_gp / 100));
-            if (player.relationship_status === 'm')
-                relation_status = parseInt(Math.round(30 * player.win_gp / 100));
-            let GPsAdicionales = parseInt(Math.round(gp_power + plusgp + relation_status));
             self.data.push([
                 player.position,
                 player.user_id,
                 player.game_id,
                 player.rank,
-                player.is_bot == 1 ? 0 : (account.lucky_egg_left() > 0 ? player.win_gp*2 : player.win_gp),
+                player.is_bot == 1 ? 0 : player.win_gp, // ja finalizado no servidor
                 player.is_bot == 1 ? 0 : player.win_gold,
                 player.scores_lose, //1 = Computer,2 = left, 3 = rank up,
-                player.is_bot == 1 ? 0 : GPsAdicionales, //bonus Gp
+                0, //bonus Gp (ja incluido em win_gp)
                 0 //Bonus Gold
             ]);
         });
