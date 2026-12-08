@@ -73,7 +73,12 @@ module.exports = class Game {
     this.roomClock;
 
     this.map = self.gameserver.mapControl.getMap(room.map);
-    this.weather = new weatherControl(this.map);
+    // gme (0x4eab60): o clima troca a cada RODADA = jogadores da partida (fixo
+    // desde o inicio, game+0x25ec4, bots inclusos)
+    this.weather = new weatherControl(
+      this.map,
+      (room.player_count || 0) + (room.team_bots_count || 0)
+    );
     this.thorControl = new thorControl(self);
     this.thor = this.thorControl.data;
     this.baseDelay = [50, 120, 200];

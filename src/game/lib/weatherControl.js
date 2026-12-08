@@ -4,7 +4,9 @@ module.exports = class {
 	#list
 	#count
 	#mapw
-	constructor(map) {
+	constructor(map, jogadores) {
+		// turnos por clima = jogadores da partida (gme: (turno / jogadores) % 8, 0x4eab60)
+		this.turnosPorClima = Math.max(1, jogadores || 2);
 		this.#list	= [];
 		this.#count	= 0;
 		this.#mapw  = map.w
@@ -22,8 +24,8 @@ module.exports = class {
 	update() {
 		this.turnCounter++; // Increment turn counter
 	
-		// Update on the first turn (turnCounter === 1), and every 2 turns starting from turn 3
-		if (this.turnCounter === 1 || (this.turnCounter > 2 && this.turnCounter % 2 !== 0)) {
+		// troca no 1o turno e depois a cada rodada (N turnos, N = jogadores)
+		if ((this.turnCounter - 1) % this.turnosPorClima === 0) {
 			this._clearPreviousWeather();
 			this._updateCount();
 			this._updateCurrent();
