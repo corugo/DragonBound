@@ -36379,6 +36379,14 @@
           this.turn_number >= this.sudden_death_at_turn
         )
       ) {
+        // um item por turno: ja acionou um nesta vez, os outros ficam travados
+        // ate o turno acabar (o servidor tambem recusa)
+        if (
+          this.itemDaVez &&
+          this.itemDaVez.turno == this.turn_number &&
+          this.turn == this.my_player_number
+        )
+          return;
         var b = $("#gameItemSlot" + a);
         b.hasClass("item")
           ? b.hasClass("Pressed")
@@ -37882,8 +37890,8 @@
       );
       c.PlayAnim("item", !0);
       this.CreateExplode(EXPLODE.USEITEM, c.x, c.y);
-      AudioPlay(AUDIO_USE_ITEM);
-      AudioPlay(AUDIO_BBP_PETSKILL);
+      // o gme nao toca som ao acionar item (itemblast.xes e' a explosao da
+      // bala de item, 0x4355a0); o fork tocava dual_snd + petskill (o "gato")
     };
     DangerBound.prototype.CreateExplode = function (a, b, c, d) {
       CreateExplode(a, b, c, d);
@@ -38557,8 +38565,11 @@
         $("#score" + n + " .score_rank")
           .removeClass()
           .addClass("score_rank rank rank" + r);
-        $("#score" + n + " .score_gp").html(t + " GP");
-        $("#score" + n + " .score_gold").html(s + " GOLD");
+        // tema WC (gme): uma linha so, GP/GOLD ja somados com o bonus
+        var wcd = $("body").hasClass("wcd");
+        $("#score" + n + " .score_gp").html((wcd ? t + u : t) + " GP");
+        $("#score" + n + " .score_gold").html((wcd ? s + m : s) + " GOLD");
+        $("#score" + n).toggleClass("score_mine", p == this.my_user_id);
         $("#score" + n + " .score_bonus_gp").html(u ? "+" + u + " GP" : "");
         $("#score" + n + " .score_bonus_gold").html(m ? "+" + m + " GOLD" : "");
         $("#score" + n + " .score_state")

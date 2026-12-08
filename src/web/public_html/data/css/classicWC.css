@@ -9,8 +9,8 @@
 .wc .Rooms #myInfoBox{background-image: url(/static/images/themes/classicHD/lobby_bg.avif)}
 .wcd .AlertBox::before,.wc .DragonWindow::before{border-image-source: url(/static/images/themes/classicWC/popup.avif)}
 .wc #tagHud,.wc #btnTag,.wc #wcTurnListBtn,.wc #wcWeatherBtn{background-image: url(/static/images/themes/classicWC/stuff_WC.avif?2) !important;background-repeat:no-repeat;background-size:1000px 1720px}
-.wc #game_over{background-image: url(/static/images/themes/classicWC/scores_WC.avif);background-repeat:no-repeat}
-.wc #scores_lose_a,.wc #scores_lose_b,.wc .score,.wc .scoreA,.wc .scoreB{background-image:url(/static/images/themes/classicWC/scores_WC.avif);background-size:698px 356px}
+#btnResultOk{display:none}
+.wcd #scores_lose_a,.wcd #scores_lose_b,.wcd .score.score_mine,.wcd .score::before{background-image:url(/static/images/themes/classicWC/scores_WC.avif);background-repeat:no-repeat;background-size:698px 356px}
 /* ---- layout ---- */
 body.th,.th input,body.wc,.wc input{font-family:Emoji,Barlow,Verdana,sans-serif}
 .wcd .AlertBox,.wc .DragonWindow{background:none !important;border:0 !important;border-radius:0 !important;box-shadow:3px 3px 10px 0 #000 !important}
@@ -556,10 +556,13 @@ body.th,.th input,body.wc,.wc input{font-family:Emoji,Barlow,Verdana,sans-serif}
 .wc #gameItemSlot4{left:499px;top:6px}
 .wc #gameItemSlot5{left:534px;top:6px}
 /* item marcado para o proximo turno: arte "pressionada" do gme (playitem*.img, quadro 2k+1 = mesmo icone a ~75% com o bisel invertido), aplicada aos icones HD -> items_pressed_WC.png; sem a sombra verde */
-.wc [id^=gameItemSlot].Pressed.itemDual,.wc [id^=gameItemSlot].Pressed.itemDualP,.wc [id^=gameItemSlot].Pressed.itemTeleport{box-shadow:none;background-image:url(/static/images/themes/classicWC/items_pressed_WC.png?1) !important;background-size:69px 94.5px !important}
-.wc [id^=gameItemSlot].Pressed.itemDual{background-position:0 0 !important}
-.wc [id^=gameItemSlot].Pressed.itemDualP{background-position:0 -31.5px !important}
-.wc [id^=gameItemSlot].Pressed.itemTeleport{background-position:0 -63px !important}
+.wcd [id^=gameItemSlot].Pressed.itemDual,.wcd [id^=gameItemSlot].Pressed.itemDualP,.wcd [id^=gameItemSlot].Pressed.itemTeleport{box-shadow:none;background-image:url(/static/images/themes/classicWC/items_pressed_WC.png?1) !important;background-size:69px 94.5px !important}
+/* demais itens sem arte "pressionada" no tema: como o gme (mesmo icone mais escuro, bisel invertido), sem a sombra verde */
+.wcd .ItemBtn.Pressed{box-shadow:inset 1px 1px 0 rgba(0,0,0,.55),inset -1px -1px 0 rgba(255,255,255,.35);filter:brightness(.75)}
+.wcd [id^=gameItemSlot].Pressed.itemDual,.wcd [id^=gameItemSlot].Pressed.itemDualP,.wcd [id^=gameItemSlot].Pressed.itemTeleport{filter:none}
+.wcd [id^=gameItemSlot].Pressed.itemDual{background-position:0 0 !important}
+.wcd [id^=gameItemSlot].Pressed.itemDualP{background-position:0 -31.5px !important}
+.wcd [id^=gameItemSlot].Pressed.itemTeleport{background-position:0 -63px !important}
 .wc #message_over_items{left:359px;top:6px}
 .wc #powerBar{left:389px;top:47px;bottom:auto;height:22px;background-position:0 -1500px}
 .wc #powerMarks{left:389px;top:47px;bottom:auto}
@@ -574,43 +577,35 @@ body.th,.th input,body.wc,.wc input{font-family:Emoji,Barlow,Verdana,sans-serif}
 .wc #tagHudMobile{left:12px;right:auto;top:-2px}
 .wc #tagHudBar{left:12px;right:auto;top:33px}
 .wc #btnTag{left:113px;top:5px;width:33px;height:30px;background-position:-963px -1542px}
-.wc #game_over{background-image:none}
-.wc #scores_lose_a,.wc #scores_lose_b{width:347px;height:303px;top:100px;background-position:-349px 0}
-.wc #scores_lose_a.win,.wc #scores_lose_b.win{background-position:0 0}
-.wc #scores_lose_a{left:38px}
-.wc #scores_lose_b{left:415px}
-.wc .score{width:337px;height:49px;background-position:0 -305px}
-.wc #score0,.wc #score2,.wc #score4,.wc #score6{left:42px}
-.wc #score1,.wc #score3,.wc #score5,.wc #score7{left:419px}
-.wc #score0,.wc #score1{top:159px}
-.wc #score2,.wc #score3{top:211px}
-.wc #score4,.wc #score5{top:263px}
-.wc #score6,.wc #score7{top:315px}
-.wc .scoreA,.wc .scoreB{display:block;position:absolute;left:2px;top:2px;width:44px;height:45px}
-.wc .scoreA{background-position:-339px -305px}
-.wc .scoreB{background-position:-385px -305px}
-.wc .score_name{left:50px;top:26px;color:white;font-size:10px}
-.wc .score_gp{right:10px;top:12px;left:unset;font-size:12px}
-.wc .score_gold{right:10px;top:30px;left:unset;font-size:12px}
-.wc .score_jewel_pts{left:70px;top:8px}
-.wc .score_bonus_gp{left:121px;top:12px}
-.wc .score_bonus_gold{left:174px;top:12px}
-.wc .score_mvp{left:7px;top:17px;width:34px;height:14px}
-.wc .score_medal{left:16px;top:1px;font-size:15px}
-.wc .score_medal.score_place_number{font-size:14px;left:20px}
-.wc .score_tickets{left:194px;top:31px;font-size:10px}
-.wc .score_wl{left:74px;top:0;font-size:9px}
-.wc .score_mobile{left:76px;top:9px}
-.wc .score_mobile_icon{width:18px;height:14px}
-.wc .score_dmg{left:4px;top:32px;font-size:10px}
-.wc .score_dmg.score_dmg_bar::after{width:40px}
-.wc .score_jewel_pts.on ~ .score_mobile{left:4px;top:32px}
-.wc .score_me{display:none !important}
-.wc .score_mine{box-shadow:0 0 0 2px #ffd700,0 0 12px 2px rgba(255,215,0,0.8)}
-.wc .score_master{left:52px;top:9px;font-size:13px}
-.wc .score_state_computer{left:84px;top:6px;font-size:33px}
-.wc .score_state_left{left:132px;top:2px;font-size:32px}
-.wc .score_state_rankup{left:98px;top:3px;font-size:32px}
+/* fim de partida no estilo do gme (result_back.img): paineis WIN/LOSE lado a lado,
+   linha so com nome, GOLD e GP; faixa branca so na linha do proprio jogador */
+.wcd #game_over{background-image:none}
+.wcd #scores_lose_a,.wcd #scores_lose_b{width:347px;height:303px;top:90px;background-position:-349px 0}
+.wcd #scores_lose_a.win,.wcd #scores_lose_b.win{background-position:0 0}
+.wcd #scores_lose_a{left:49px}
+.wcd #scores_lose_b{left:404px}
+.wcd .score{width:337px;height:49px;background-image:none}
+.wcd .score.score_mine{background-position:0 -305px}
+.wcd .score::before{content:"";position:absolute;left:2px;top:2px;width:44px;height:45px;background-position:-339px -305px}
+.wcd #score1::before,.wcd #score3::before,.wcd #score5::before,.wcd #score7::before{background-position:-385px -305px}
+.wcd #score0,.wcd #score2,.wcd #score4,.wcd #score6{left:54px}
+.wcd #score1,.wcd #score3,.wcd #score5,.wcd #score7{left:409px}
+.wcd #score0,.wcd #score1{top:146px}
+.wcd #score2,.wcd #score3{top:198px}
+.wcd #score4,.wcd #score5{top:250px}
+.wcd #score6,.wcd #score7{top:302px}
+.wcd .score_name{left:31px;top:5px;width:150px;white-space:nowrap;overflow:hidden;color:#ffd84a;font-size:12px}
+.wcd .score_gold{left:auto;right:100px;top:6px;color:#ffd84a;font-size:13px}
+.wcd .score_gp{left:auto;right:50px;top:6px;color:#fff;font-size:13px}
+.wcd .score_bonus_gp,.wcd .score_bonus_gold,.wcd .score_me{display:none !important}
+.wcd .score_mvp{left:7px;top:28px;width:34px;height:14px}
+.wcd .score_state{font-size:22px}
+.wcd .score_state_computer{left:150px;top:20px}
+.wcd .score_state_left{left:170px;top:20px}
+.wcd .score_state_rankup{left:150px;top:24px}
+.wcd #btnResultOk{display:block;position:absolute;left:712px;top:362px;width:19px;height:24px;background:url(/static/images/themes/classicWC/result_ok.png) 0 0 no-repeat;cursor:pointer}
+.wcd #btnResultOk:hover{background-position:-19px 0}
+.wcd #btnResultOk:active{background-position:-38px 0}
 .Wide #gameui,.Wide #turns_list,.Wide #gameInput,.Wide #gameBcm,.Wide #wind_dial,.wc .Wide #wind_meter2,.Wide #game_over{margin-left:var(--wide-ui)}
 .wc #buttonShopExit.shopButton{left:15px;top:533px;width:62px;height:64px;background-position:-607px -150px}
 .wc #buttonShopExit.shopButton:hover{background-position:-607px -150px;animation:wcAnimExit 1.15s steps(23) infinite}

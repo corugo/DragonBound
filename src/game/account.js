@@ -4279,6 +4279,12 @@ module.exports = class Account {
         ) {
           break;
         }
+        // Um item por turno: com um item ja acionado neste turno (itemUsed so
+        // volta a NONE quando o delay do turno e' cobrado, game.js), o segundo
+        // e' recusado.
+        if (self.player.itemUsed && self.player.itemUsed !== Types.ITEM.NONE) {
+          break;
+        }
         if (self.room) {
           let x__;
           if (message[1] === 0) {
