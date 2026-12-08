@@ -197,7 +197,7 @@ module.exports = class Game {
     // Marco zero do replay. Fica no room (e nao no game) porque o gameOver e
     // serializado quando o game ja pode ter sido anulado.
     self.room.replay_start_at = Date.now();
-    if (Types.SCORE_MODES.includes(self.room.game_mode)) {
+    if (self.modoScore()) {
       self.score_points[0] = self.SCORE_TEAM_POINTS;
       self.score_points[1] = self.SCORE_TEAM_POINTS;
     }
@@ -350,7 +350,7 @@ module.exports = class Game {
   scoreForceRevives() {
     var self = this;
     if (self.game_endx) return;
-    if (!Types.SCORE_MODES.includes(self.room.game_mode)) return;
+    if (!self.modoScore()) return;
     self.room.forPlayers(function (account) {
       if (!account || !account.player) return;
       var p = account.player;
@@ -385,7 +385,7 @@ module.exports = class Game {
   scoreRevive(account, x, y) {
     var self = this;
     if (self.game_endx) return false;
-    if (!Types.SCORE_MODES.includes(self.room.game_mode)) return false;
+    if (!self.modoScore()) return false;
     if (!account || !account.player || !account.player.awaiting_revive) return false;
     var map = self.map;
     var px = Math.round(Number(x));
@@ -421,7 +421,7 @@ module.exports = class Game {
   scoreTickRevives() {
     var self = this;
     if (self.game_endx) return;
-    if (!Types.SCORE_MODES.includes(self.room.game_mode)) return;
+    if (!self.modoScore()) return;
     self.room.forPlayers(function (account) {
       if (!account || !account.player) return;
       var p = account.player;
@@ -566,9 +566,9 @@ module.exports = class Game {
 
   scoreHandleDeath() {
     var self = this;
-    if (!Types.SCORE_MODES.includes(self.room.game_mode)) return false;
+    if (!self.modoScore()) return false;
     // Jewel: todo mundo revive, sem saldo (a partida acaba pelo medidor).
-    var jewel = self.room.game_mode === Types.GAME_MODE.JEWEL;
+    var jewel = self.modoJewel();
     var seguiu = false;
     self.room.forPlayers(function (account) {
       if (!account || !account.player) return;
@@ -609,6 +609,12 @@ module.exports = class Game {
 
   // ---- Modo Jewel (GunBound.gme) ------------------------------------------
   // room.debugModo: /debug <mapa> <clima> jewel (contra o bot passivo do BOSS)
+  // Modos com revive (Score/Tag/Jewel), contando o modo forcado pelo /debug.
+  modoScore() {
+    var r = this.room;
+    return Types.SCORE_MODES.includes(r.game_mode) || (r.debugModo != null && Types.SCORE_MODES.includes(r.debugModo));
+  }
+
   modoJewel() {
     return this.room.game_mode === Types.GAME_MODE.JEWEL || this.room.debugModo === Types.GAME_MODE.JEWEL;
   }
@@ -763,7 +769,7 @@ module.exports = class Game {
       // ficar em campo nem aguardando revive, a contagem zera e o adversario vence.
       var contaVivo =
         player.is_alive === 1 ||
-        (Types.SCORE_MODES.includes(self.room.game_mode) && player.awaiting_revive);
+        (self.modoScore() && player.awaiting_revive);
       if (contaVivo) {
         if (player.team == 1) {
           team_a_alive++;
@@ -846,7 +852,7 @@ module.exports = class Game {
         });
       }
       // Fecha o painel de revive de quem ficou esperando (modo SCORE).
-      if (Types.SCORE_MODES.includes(self.room.game_mode)) {
+      if (self.modoScore()) {
         self.room.forPlayers(function (acc) {
           if (acc && acc.player && acc.player.awaiting_revive) {
             acc.player.awaiting_revive = false;
@@ -933,7 +939,7 @@ module.exports = class Game {
         });
       }
       // Fecha o painel de revive de quem ficou esperando (modo SCORE).
-      if (Types.SCORE_MODES.includes(self.room.game_mode)) {
+      if (self.modoScore()) {
         self.room.forPlayers(function (acc) {
           if (acc && acc.player && acc.player.awaiting_revive) {
             acc.player.awaiting_revive = false;

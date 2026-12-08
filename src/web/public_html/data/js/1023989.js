@@ -54664,11 +54664,12 @@
       var g = this.ground,
         v = this.gbV || 0,
         chao = this.GBChao();
-      if (this.y > g.h + 500) return (this.gbV = 0), !1;
+      if (this.y > g.h + 500) return (this.gbV = 0), this.cam && this.SoltaCamera(), !1;
       if (this.y + v < chao || this.x < 0 || this.x >= g.w) {
         v++;
         this.gbV = v;
         this.y += v;
+        this.cam && this.cam.jewelCam === this && !this.cam.isInMapDraggin && this.cam.CameraFocusAt(this.x, this.y, !0);
         if (this.gbDropOn) {
           // vento empurra o x durante o drop (0x463c70, flag +0x4cc)
           this.gbAcc = (this.gbAcc || 0) + (this.gbDrop || 0);
@@ -54685,6 +54686,7 @@
       }
       // tocou o chao: o drop (e o empurrao do vento) acaba
       this.gbDropOn = !1;
+      this.cam && this.SoltaCamera();
       this.gbAcc = 0;
       if (v < 5) {
         this.gbV = 0;
@@ -54728,6 +54730,9 @@
             return;
           }
       }, GB_FALL_FRAME_MS / 2);
+    };
+    Player2.prototype.SoltaCamera = function () {
+      return Jewel.prototype.SoltaCamera.call(this);
     };
     Player2.prototype.StopFall = function () {
       this.gbFallTimer && (clearInterval(this.gbFallTimer), (this.gbFallTimer = void 0));
@@ -54873,6 +54878,9 @@
       this.gbAcc = 0;
       this.gbDropOn = !0;
       this.gbDropFim = [a, b];
+      // a camera acompanha a queda (como a joia do ceu) e volta ao jogador da vez
+      var d2 = this.db && this.db.dragon2d;
+      d2 && (d2.jewelCam && d2.jewelCam.SoltaCamera && d2.jewelCam.SoltaCamera(), (this.cam = d2), (d2.jewelCam = this));
       this.Fall();
     };
     Player2.prototype.PlayerLeft = function () {
