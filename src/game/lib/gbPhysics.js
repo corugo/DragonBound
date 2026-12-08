@@ -474,7 +474,10 @@ class GBFlight {
     this.cy += s.vy;
     const d = this.desvio();
     if (this.tornados) {
-      const pcx = Math.floor(this.cx / 256);
+      // Posicao REAL do projetil (centro + onda/orbita/laser): no .gme o
+      // tornado e testado na varredura, no ponto que colide. Com o centro os
+      // 2 do Turtle S2 (fases 0/180) entravam e viravam juntos.
+      const pcx = Math.floor((this.cx + (d ? d[0] : 0)) / 256);
       if (!this.torn) {
         this.torn = tornadoEm(this.tornados, pcx);
         if (this.torn) s.tornCont = 0;
