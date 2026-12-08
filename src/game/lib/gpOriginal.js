@@ -34,6 +34,10 @@ const BONUS = {
   damage_1000: [1, 100], //     dano acumulado na partida (625)
   damage_2000: [2, 100], //     (626)
   damage_3000: [4, 100], //     (627)
+  // Jewel (FUN_0047d870 @0047e27b..0047e470): quem quebra a joia de 25 pts
+  // ganha +2 GP e 100 de gold; a de 10 pts, +1 GP. As de 5 e -5 nada.
+  jewel_25: [2, 100],
+  jewel_10: [1, 0],
 };
 
 const TEAM_DAMAGE_MIN = 50;

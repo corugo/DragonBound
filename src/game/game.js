@@ -202,6 +202,12 @@ module.exports = class Game {
       self.score_points[1] = self.SCORE_TEAM_POINTS;
     }
     if (self.modoJewel()) self.joiaInicio();
+    var semVida = self.modoJewel();
+    var marcaVida = function (acc) {
+      if (acc && acc.player) acc.player.semVida = semVida;
+    };
+    self.room.forPlayers(marcaVida);
+    if (self.room.forBots) self.room.forBots(marcaVida);
     // Nos modos com bots (ex.: Aduka 4v4), spawns aleatórios pelo mapa todo, porém
     // DISTINTOS (sem sobrepor jogadores) e sem separar por time.
     var useDistinctSpawn = Types.BOT_MODES.includes(self.room.game_mode);
@@ -708,7 +714,10 @@ module.exports = class Game {
     const finaliza = function (acc) {
       const p = acc && acc.player;
       if (!p) return;
-      if (p.team === premiado && !room.free_kill)
+      // Jewel: o bonus de vitoria so sai se o time chegou a 100 (@00410785).
+      var jewelSemBonus =
+        self.modoJewel() && !((self.joia_medidor || {})[vencedor] >= 100);
+      if (p.team === premiado && !room.free_kill && !jewelSemBonus)
         p.addWinGoldWinGp(win[1], room.no_bonus_user ? 0 : win[0]);
       // Itens/estado do fork somam no bonus de evento de GP.
       let evGp = evento;

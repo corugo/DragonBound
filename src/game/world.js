@@ -13,8 +13,11 @@ const JOIA_HP = [300, 200, 100, 100];
 const JOIA_PONTOS = [100, 10, 5, 0];
 const JOIA_MEDIDOR = [25, 10, 5, -5];
 const JOIA_MAX = 8;
-// Caixa do corpo da criatura (sprite 19-21 x 38, ancora no pe).
-const JOIA_MEIA_L = 10, JOIA_ALT = 36;
+// Corpo da joia no teste de "corpo no ponto" (0x458380 -> 0x47d0c0):
+// |x - jx| <= 0x5cf168 (10) e jy - 0x5cf178 (20) <= y <= jy (pe).
+const JOIA_MEIA_L = 10, JOIA_ALT = 20;
+// Centro do dano de explosao (0x47d1b0): (jx, jy - 0x5cf168).
+const JOIA_CENTRO = 10;
 var Logger = require("./lib/logger");
 var GP = require("./lib/gpOriginal");
 var Message = require("./lib/message");
@@ -1235,9 +1238,11 @@ jumps:[],
     }
 
     // Mortes do turno: kills[i] = [posicao, porDano, mesmoTime].
+    // Jewel (modo 3 do .gme, @004d29a0): mortes nao dao nem tiram GP.
     let killsInimigo = 0;
     const vistos = {};
-    for (const k of data.bonos.kills) {
+    const semKill = !!(this.game && this.game.modoJewel && this.game.modoJewel());
+    for (const k of semKill ? [] : data.bonos.kills) {
       if (vistos[k[0]]) continue;
       vistos[k[0]] = true;
       const vitima = porPos[k[0]];
@@ -1377,11 +1382,13 @@ jumps:[],
     if (!sg) return;
     shoot._gmeTick = sg;
     const { X0, Y0, X1, Y1 } = sg;
-    // Jewel: o projetil explode na joia (0x42a860 no loop 0x48ae70).
+    // Jewel: no .gme a joia entra no "corpo no ponto" (0x458380), junto com
+    // os mobiles: quem varre corpo bate nela; quem so varre terreno (ou
+    // atravessa corpos) passa direto. Aqui ela conta como solido nessas
+    // varreduras (o projetil explode no ponto, sem acerto direto em mobile).
     const temJoia = self.joias.length > 0;
-    const solido = temJoia
-      ? (x, y) => self.map.IsPixel(x, y) || !!self.joiaNoPonto(x, y)
-      : (x, y) => self.map.IsPixel(x, y);
+    const solido = (x, y) => self.map.IsPixel(x, y);
+    const comJoia = (f) => (temJoia ? (x, y) => f(x, y) || !!self.joiaNoPonto(x, y) : f);
     const corpo = (x, y) => self.corpoNoPonto(x, y, shoot);
     let hit = null;
     switch (shoot._varreGme) {
@@ -1390,11 +1397,12 @@ jumps:[],
         const semCorpo =
           shoot.atravessaCorpo ||
           GBPhysics.varreSoTerreno(GBPhysics.nomeOriginalDe(shoot, Types), shoot.type, !!g.item);
-        hit = GBPhysics.Varre.padrao(X0, Y0, X1, Y1, shoot.canMapCollide ? solido : () => false, semCorpo ? null : corpo);
+        const terreno = shoot.canMapCollide ? solido : () => false;
+        hit = GBPhysics.Varre.padrao(X0, Y0, X1, Y1, semCorpo ? terreno : comJoia(terreno), semCorpo ? null : corpo);
         break;
       }
       case "quake":
-        hit = GBPhysics.Varre.quake(X0, Y0, X1, Y1, solido, corpo, shoot.is === "digger");
+        hit = GBPhysics.Varre.quake(X0, Y0, X1, Y1, comJoia(solido), corpo, shoot.is === "digger");
         break;
       case "nakSS": {
         // 0x42a780 / 0x42a940: raio A / div (A = 70; div 4 nos 10 primeiros
@@ -1407,8 +1415,11 @@ jumps:[],
           if (perto || !p || p.is_alive !== 1) return;
           if (Math.trunc(Math.hypot(p.x - sg.PX, p.y - sg.PY - 10)) < r) perto = p;
         });
+        // 0x48ae70: o mesmo raio vale para as 8 joias (0x42a860)
         const mina = self.mines.find(
           (m) => !m.done && Math.trunc(Math.hypot(m.x - sg.PX, m.y - sg.PY)) < r
+        ) || self.joias.find(
+          (j) => !j.done && Math.trunc(Math.hypot(j.x - sg.PX, j.y - sg.PY)) < r
         ) || null;
         hit = GBPhysics.Varre.nakSS(X0, Y0, X1, Y1, corpo, perto, mina);
         break;
@@ -1864,11 +1875,17 @@ jumps:[],
       const nomeGB = GBPhysics.nomeOriginalDe(shoot, Types);
       let dm = GBPhysics.danoOriginal(nomeGB, shoot.type) || shoot.damage;
       if (typeof dm !== "number" || !(dm > 0)) dm = 0;
+      // 0x47d1b0: dx escalado pela cratera, dy ate (jx, jy - 10), raio
+      // A/2 + 10 e queda linear ate a borda; sem defesa (multiplicadores de
+      // ataque do tiro nao portados, como no dano dos mobiles).
       for (const j of self.joias) {
         if (j.done || !dm) continue;
-        const dx = ((j.x - shoot.a.x) * ry) / rx, dy = j.y - (JOIA_ALT >> 1) - shoot.a.y;
-        if (dx * dx + dy * dy < R * R) {
-          j.dano += Math.round(dm);
+        const dx = ((j.x - shoot.a.x) * ry) / rx, dy = j.y - JOIA_CENTRO - shoot.a.y;
+        const d2 = dx * dx + dy * dy;
+        if (d2 < R * R) {
+          const v = Math.trunc((dm * (R - Math.sqrt(d2))) / R);
+          if (!(v > 0)) continue;
+          j.dano += v;
           j.ultimo = shoot.account;
           if (slot) (slot.jewels_hit = slot.jewels_hit || []).push([j.id, Math.max(0, j.hp - j.dano)]);
         }
@@ -1901,6 +1918,9 @@ jumps:[],
     const p = acc && acc.player;
     const team = p && p.team == 1 ? 1 : 0;
     const g = this.game.joiaPontua(team, JOIA_MEDIDOR[j.tipo], JOIA_PONTOS[j.tipo], p);
+    const bonus = j.tipo === 0 ? GP.BONUS.jewel_25 : j.tipo === 1 ? GP.BONUS.jewel_10 : null;
+    const room = this.game.room;
+    if (p && bonus) p.addWinGoldWinGp(bonus[1], room && room.no_bonus_user ? 0 : bonus[0]);
     if (slot)
       (slot.jewels_break = slot.jewels_break || []).push([
         j.id, j.x, j.y, j.tipo, p ? p.game_position : -1, team, g[0], g[1],

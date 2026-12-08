@@ -347,6 +347,8 @@ module.exports = class Player {
     }
 
     disHpShield(hp, sh) {
+        // Modo Jewel: no GunBound os jogadores nao tem vida (so morrem caindo).
+        if (this.semVida) return;
     
         // Calculate the total guard value from avaGuard
         let total_guard = parseInt(Math.round(parseInt(this.avaGuard / 2)));

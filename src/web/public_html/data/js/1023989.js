@@ -53841,6 +53841,8 @@
       this.t = random(10, 20);
       this.s = random(60, 70);
       this.game_mode = b.game_mode;
+      // Jewel: jogadores sem vida (sem barra de HP), como no GunBound
+      window.g_jogoSemVida = b.game_mode == GAME_MODE_JEWEL;
       this.dn = c;
       this.WOX = random(0, 12);
       this.WOY = random(0, 6);
@@ -55143,6 +55145,7 @@
       this.shield = c;
       this.max_shield = d;
       this.CreateHpBar(this.start_left, 10, 78, 5, 0, 16777215, 1, a, b, c, d);
+      this.bar_sprite.visible = !window.g_jogoSemVida;
     };
     PlayerInfo.prototype.Remove = function () {
       this.is_turn && this.SetTurn(!1);
