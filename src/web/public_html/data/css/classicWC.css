@@ -7,26 +7,26 @@
 .wc .Rooms #filter_normal:hover,.wc .Rooms #filter_score:hover,.wc .Rooms #filter_tag:hover,.wc .Rooms #filter_jewel:hover,.wc .Rooms #filter_boss:hover,.wc .Rooms #filter_ffa:hover,.wc .Rooms #filter_all:hover,.wc .Rooms #filter_waiting:hover,.wc .Rooms #filter_friends:hover,.wc .Rooms #filter_guild:hover,.wc .Rooms #buttonJoin:hover,.wc .Rooms #buttonCreateRoom:hover,.wc .Rooms #buttonQuickJoin:hover,.wc .Rooms #buttonRoomsListUp:hover,.wc .Rooms #buttonRoomsListDown:hover,.wc .Rooms #buttonChannels:hover,.wc .Rooms #wcLobbyBuddy:hover,.wc .Rooms #lobbyMuteList:hover,.wc .Rooms #buttonCharge2:hover,.wc .Rooms #MissionsBtnLobby:hover,.wc .Rooms #buttonMyInfo:hover,.wc .Rooms #buttonOptions:hover,.wc #roomButtonBack:hover,.wc #buttonBuddy:hover,.wc #buttonChargeRoom:hover,.wc #roomMuteList:hover,.wc #roomButtonReady:hover,.wc #roomButtonStart:hover,.wc #roomButtonMobile:hover,.wc #wcRoomItem:hover,.wc #room_options_button:hover,.wc #roomButtonChangeTeam:hover,.wc #buttonOptionsRoom:hover,.wc #wcRoomMissions:hover,.wc #buttonShopExit:hover,.wc #buttonChargeShop1:hover,.wc #buttonChargeShop:hover,.wc #buttonShopPrev:hover,.wc #buttonShopNext:hover,.wc #buttonShopBuy:hover,.wc #buttonShopHead:hover,.wc #buttonShopBody:hover,.wc #buttonShopGlass:hover,.wc #buttonShopFlag:hover,.wc #buttonShopExItem:hover,.wc #shop_delete_avatar:hover,.wc #buttonSendGift:hover,.wc .Rooms #buttonShop,.wc #buttonShopFromRoom{background-image: url(/static/images/themes/classicWC/lobby_anims.avif?2);background-size:1539px 2043px}
 .wc .Rooms #filter_normal:active,.wc .Rooms #filter_score:active,.wc .Rooms #filter_tag:active,.wc .Rooms #filter_jewel:active,.wc .Rooms #filter_boss:active,.wc .Rooms #filter_ffa:active,.wc .Rooms #filter_all:active,.wc .Rooms #filter_waiting:active,.wc .Rooms #filter_friends:active,.wc .Rooms #filter_guild:active,.wc .Rooms #buttonJoin:active,.wc .Rooms #buttonCreateRoom:active,.wc .Rooms #buttonQuickJoin:active,.wc .Rooms #buttonRoomsListUp:active,.wc .Rooms #buttonRoomsListDown:active,.wc .Rooms #buttonChannels:active,.wc .Rooms #wcLobbyBuddy:active,.wc .Rooms #lobbyMuteList:active,.wc .Rooms #buttonCharge2:active,.wc .Rooms #MissionsBtnLobby:active,.wc .Rooms #buttonMyInfo:active,.wc .Rooms #buttonOptions:active,.wc #roomButtonBack:active,.wc #buttonBuddy:active,.wc #buttonChargeRoom:active,.wc #roomMuteList:active,.wc #roomButtonReady:active,.wc #roomButtonStart:active,.wc #roomButtonMobile:active,.wc #wcRoomItem:active,.wc #room_options_button:active,.wc #roomButtonChangeTeam:active,.wc #buttonOptionsRoom:active,.wc #wcRoomMissions:active,.wc #buttonShopExit:active,.wc #buttonChargeShop1:active,.wc #buttonChargeShop:active,.wc #buttonShopPrev:active,.wc #buttonShopNext:active,.wc #buttonShopBuy:active,.wc #buttonShopHead:active,.wc #buttonShopBody:active,.wc #buttonShopGlass:active,.wc #buttonShopFlag:active,.wc #buttonShopExItem:active,.wc #shop_delete_avatar:active,.wc #buttonSendGift:active,.wc .Rooms #buttonShop:active,.wc #buttonShopFromRoom:active{background-image: url(/static/images/themes/classicWC/lobby_WC.avif?4);background-size:1000px 506px}
 .wc .Rooms #myInfoBox{background-image: url(/static/images/themes/classicHD/lobby_bg.avif)}
-.wc .AlertBox::before,.wc .DragonWindow::before{border-image-source: url(/static/images/themes/classicWC/popup.avif)}
+.wcd .AlertBox::before,.wc .DragonWindow::before{border-image-source: url(/static/images/themes/classicWC/popup.avif)}
 .wc #tagHud,.wc #btnTag,.wc #wcTurnListBtn,.wc #wcWeatherBtn{background-image: url(/static/images/themes/classicWC/stuff_WC.avif?2) !important;background-repeat:no-repeat;background-size:1000px 1720px}
 .wc #game_over{background-image: url(/static/images/themes/classicWC/scores_WC.avif);background-repeat:no-repeat}
 .wc #scores_lose_a,.wc #scores_lose_b,.wc .score,.wc .scoreA,.wc .scoreB{background-image:url(/static/images/themes/classicWC/scores_WC.avif);background-size:698px 356px}
 /* ---- layout ---- */
 body.th,.th input,body.wc,.wc input{font-family:Emoji,Barlow,Verdana,sans-serif}
-.wc .AlertBox,.wc .DragonWindow{background:none !important;border:0 !important;border-radius:0 !important;box-shadow:3px 3px 10px 0 #000 !important}
-.wc .AlertBox::before,.wc .DragonWindow::before{content:'';position:absolute;left:0;top:0;right:0;bottom:0;box-sizing:border-box;border-style:solid;border-width:28px 51px 4px 3px;border-image-slice:56 102 8 6 fill;border-image-repeat:stretch;background:linear-gradient(#316094 0,#316094 26px,#b4c6dd 28px,#8da6c5 100%);z-index:-1;pointer-events:none}
-.wc .AlertBoxTitle,.wc .DragonWindowTitle{font-size:14px;font-weight:bold;color:#fff;text-shadow:-1px -1px 0 #08223c,0 -1px 0 #08223c,1px -1px 0 #08223c,-1px 0 0 #08223c,1px 0 0 #08223c,-1px 1px 0 #08223c,0 1px 0 #08223c,1px 1px 0 #08223c}
-.wc .AlertBoxTitle{left:10px;top:5px}
+.wcd .AlertBox,.wc .DragonWindow{background:none !important;border:0 !important;border-radius:0 !important;box-shadow:3px 3px 10px 0 #000 !important}
+.wcd .AlertBox::before,.wc .DragonWindow::before{content:'';position:absolute;left:0;top:0;right:0;bottom:0;box-sizing:border-box;border-style:solid;border-width:28px 51px 4px 3px;border-image-slice:56 102 8 6 fill;border-image-repeat:stretch;background:linear-gradient(#316094 0,#316094 26px,#b4c6dd 28px,#8da6c5 100%);z-index:-1;pointer-events:none}
+.wcd .AlertBoxTitle,.wc .DragonWindowTitle{font-size:14px;font-weight:bold;color:#fff;text-shadow:-1px -1px 0 #08223c,0 -1px 0 #08223c,1px -1px 0 #08223c,-1px 0 0 #08223c,1px 0 0 #08223c,-1px 1px 0 #08223c,0 1px 0 #08223c,1px 1px 0 #08223c}
+.wcd .AlertBoxTitle{left:10px;top:5px}
 .wc .DragonWindowTitleBar{height:28px;line-height:26px;padding:0 10px;border-radius:0;background:0;box-shadow:none}
-.wc .AlertBoxContent,.wc .AlertBoxContent.blackShadow{color:#10284a;text-shadow:none}
-.wc .AlertBox .AlertBold,.wc .DragonWindow .AlertBold{color:#b54800;font-weight:bold}
-.wc .AlertBox a:link,.wc .AlertBox a:visited,.wc .DragonWindow a:link,.wc .DragonWindow a:visited{color:#1d4f9a;text-decoration:underline}
+.wcd .AlertBoxContent,.wcd .AlertBoxContent.blackShadow{color:#10284a;text-shadow:none}
+.wcd .AlertBox .AlertBold,.wc .DragonWindow .AlertBold{color:#b54800;font-weight:bold}
+.wcd .AlertBox a:link,.wcd .AlertBox a:visited,.wc .DragonWindow a:link,.wc .DragonWindow a:visited{color:#1d4f9a;text-decoration:underline}
 .wc .createRoomLabel{position:absolute;left:35px;font-size:13px;font-weight:bold;color:#10284a}
 .wc #createRoomLabelTitle{top:40px}
 .wc #createRoomLabelPlayers{top:112px}
 .wc #createRoomLabelMode{top:133px}
-.wc #createRoomTitle,.wc .AlertBox .input_field{background-color:#4a597b;color:#fff}
-.wc .AlertBox #moreSettingsBtn{color:#1d4f9a}
+.wc #createRoomTitle,.wcd .AlertBox .input_field{background-color:#4a597b;color:#fff}
+.wcd .AlertBox #moreSettingsBtn{color:#1d4f9a}
 .WC{display:none}
 .wc .WC{display:block}
 #wcLobbyBuddy,#lobbyMuteList{position:absolute;display:none;cursor:pointer}

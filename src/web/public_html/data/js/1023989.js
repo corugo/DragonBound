@@ -33007,6 +33007,10 @@
       // Na partida fica a UI do tema anterior (HD): tira o layout WC
       var t = typeof dragonTheme != "undefined" && dragonTheme.themeInUse;
       $("body").toggleClass("wc", !!(t && t.wc) && "Game" != c);
+      // wcd = janelas de aviso (AlertBox) no estilo WC, inclusive na partida:
+      // sem ela o aviso caia no sprite antigo lido da folha stuff_WC (layout
+      // diferente) e aparecia cortado com icones Team/Mobile embaixo.
+      $("body").toggleClass("wcd", !!(t && t.wc));
     }
     function SwitchToChannelScreen(a) {
       WCTela("Lobby Rooms");
@@ -34964,7 +34968,7 @@
           (b.HD = 1),
           (GAME_STUFF = GAME_STUFF_HD))
         : (GAME_STUFF = GAME_STUFF_SD);
-      $("body").toggleClass("SD", !v).toggleClass("HD", !!v).toggleClass("wc", !!b.wc);
+      $("body").toggleClass("SD", !v).toggleClass("HD", !!v).toggleClass("wc", !!b.wc).toggleClass("wcd", !!b.wc);
       v =
         "\n    body {background-image: url(" +
         n +
