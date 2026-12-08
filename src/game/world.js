@@ -434,6 +434,10 @@ jumps:[],
         ss: shoot.ss,
         canPlayerCollide: true,
         no_sound: k > 0,
+        // O principal some aqui e os filhos sao Shots NOVOS: sem herdar o foco
+        // a camera largava o SS na abertura. O filho do meio (k = 3, mesmo rumo do principal) leva o foco quando o
+        // principal era o seguido (mesma regra do espelho/tornado).
+        camera: k === GBPhysics.TURTLE_SS.filhos >> 1 && (shoot.camera === true || this.shoots_complete === 0),
         espelhos: shoot.espelhos || null,
         tornados: shoot.tornados || null,
       });
