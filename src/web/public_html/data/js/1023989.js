@@ -37360,10 +37360,10 @@
       var t = this.MyTeam(),
         m = v[t],
         e = v[1 - t];
-      $("#score_panel_a").text(null == m ? "" : m);
-      $("#score_panel_b").text(null == e ? "" : e);
+      $("#score_panel_a").html(null == m ? "" : '<span class="spDig">' + Number(m) + "</span>");
+      $("#score_panel_b").html(null == e ? "" : '<span class="spDig">' + Number(e) + "</span>");
       SetClass("#score_panel", "jewel", this.game_mode == GAME_MODE_JEWEL);
-      $("#score_panel .spTitle").text(this.game_mode == GAME_MODE_JEWEL ? "JEWEL" : "SCORE");
+      $("#score_panel .spTitle").text("SCORE");
     };
     // Estado do servidor no fim do turno: v = placar; l = joias no mapa
     // [id, x, y, tipo]; n = ids que acabaram de cair do ceu.
