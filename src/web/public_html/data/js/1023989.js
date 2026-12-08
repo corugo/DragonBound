@@ -26952,6 +26952,10 @@
       BULLET[BULLETS.BOOMER12] = {
         file: "boomer12",
         sound: AUDIO_BOOMER_FIRE,
+        // rastro do gme (0x4df740) no S1/S2 do Boomer: 7 copias, 1 tick, 1-k/8
+        afterimage: 7,
+        afterimageTicks: 1,
+        afterimageAlpha: 1,
         graphics: [
           [28, 10, 11, 5],
           [30, 9, 16, 5],

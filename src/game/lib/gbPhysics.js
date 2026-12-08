@@ -797,13 +797,15 @@ function varreSoTerreno(nome, tipo, item) {
 // disparo[tiro][mobile]; a explosao 0x435da0 toca explosao[tiro][mobile]. O
 // sapo do Frog (0x43f180/0x43f670) usa a linha do S2 nos tres tiros. "-" =
 // arquivo inexistente no sound.xfs (23blast): o original fica mudo.
+// Kalsiddon (0x457910) e Frog (0x473f60) tocam a coluna do Armor no disparo
+// (11fire/12fire/12fire); as colunas 16/17 da tabela de disparo nao sao lidas.
 // 151fire/151blast do original = 15s1fire/142blast do fork (mesmo PCM).
 const SONS = (() => {
   const nomes = ["Armor", "Mage", "Nak", "Trico", "Bigfoot", "Boomer", "Raon Launcher", "Lightning", "J.D", "A.Sate", "Ice", "Turtle", "Grub", "Dragon", "Knight", "Aduka", "Kalsiddon", "Frog"];
   const f = [
-    ["11", "21", "31", "42", "51", "62", "71", "82", "91", "102", "111", "121", "131", "141", "15s1", "161", "51", "31"],
-    ["12", "21", "32", "42", "52", "62", "72", "82", "91", "102", "111", "121", "131", "141", "15s1", "162", "52", "32"],
-    ["12", "21", "32", "42", "51", "62", "72", "82", "91", "102", "111", "121", "131", "141", "15s1", "162", "52", "32"],
+    ["11", "21", "31", "42", "51", "62", "71", "82", "91", "102", "111", "121", "131", "141", "15s1", "161", "11", "11"],
+    ["12", "21", "32", "42", "52", "62", "72", "82", "91", "102", "111", "121", "131", "141", "15s1", "162", "12", "12"],
+    ["12", "21", "32", "42", "51", "62", "72", "82", "91", "102", "111", "121", "131", "141", "15s1", "162", "12", "12"],
   ];
   const e = [
     ["11", "22", "31", "42", "51", "62", "71", "82", "91", "101", "111", "121", "132", "142", "142", "91", "91", "22"],
