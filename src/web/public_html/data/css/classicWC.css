@@ -801,16 +801,17 @@ body.th,.th input,body.wc,.wc input{font-family:Emoji,Barlow,Verdana,sans-serif}
 
 /* Filtro Jewel do lobby e placar do canto (SCORE / JEWEL) como no GunBound */
 #filter_jewel{position:absolute}
-.wcd #score_panel{right:4px;top:-84px;left:auto;width:180px;height:80px;padding:0;background:linear-gradient(#b9c7de,#97a9c7);border:1px solid #1c2840;border-bottom:0;border-radius:3px 3px 0 0;box-shadow:inset 0 1px 0 #e4ebf7,inset 1px 0 0 #d2dcee;font-family:Arial,sans-serif;transform:none}
-.wcd #score_panel .spTitle{position:absolute;left:5px;top:1px;font:italic 900 13px "Arial Black",Arial,sans-serif;letter-spacing:1px;color:#f4f6fa;text-shadow:-1px -1px 0 #1a2233,1px -1px 0 #1a2233,-1px 1px 0 #1a2233,1px 1px 0 #1a2233,0 2px 0 #1a2233}
-.wcd #score_panel:after{content:"";position:absolute;left:89px;top:21px;bottom:0;width:1px;background:#6f80a0;box-shadow:1px 0 0 #dbe3f1}
-.wcd #score_panel .spRow{position:absolute;top:22px;width:84px;height:15px;background:none;text-align:right}
-.wcd #score_panel .spMy{left:3px}
-.wcd #score_panel .spEnemy{left:93px}
-.wcd #score_panel .spRow:before{content:"";position:absolute;right:2px;top:-3px;width:34px;height:17px;transform:skewX(-25deg);background:repeating-linear-gradient(90deg,#3b78ee 0 7px,transparent 7px 10px)}
-.wcd #score_panel .spEnemy:before{background:repeating-linear-gradient(90deg,#f6a24c 0 7px,transparent 7px 10px)}
-.wcd #score_panel .spRow span{position:relative;left:auto;top:auto;font:12px Arial,sans-serif;color:#eef2f8;white-space:nowrap;text-shadow:-1px -1px 0 #1b2a44,1px -1px 0 #1b2a44,-1px 1px 0 #1b2a44,1px 1px 0 #1b2a44}
-.wcd #score_panel .spNum{position:absolute;top:41px;width:82px;height:33px;background:#262626;border:1px solid #58657d;box-shadow:inset 0 0 0 1px #0d0d0d;text-align:right;color:transparent;font-size:0;text-shadow:none;border-radius:0}
-.wcd #score_panel #score_panel_a{left:3px}
-.wcd #score_panel #score_panel_b{left:93px;right:auto}
-.wcd #score_panel .spDig{display:inline-block;margin:3px 6px 0 0;font:italic 900 23px/27px "Arial Black",Arial,sans-serif;letter-spacing:2px;background:linear-gradient(#fff1a6 10%,#ffb52e 50%,#f07800 85%);-webkit-background-clip:text;background-clip:text;color:transparent;filter:drop-shadow(1px 0 0 #3d1700) drop-shadow(-1px 0 0 #3d1700) drop-shadow(0 1px 0 #3d1700) drop-shadow(0 -1px 0 #3d1700) drop-shadow(0 0 3px #ff8c1a)}
+/* encaixado na area livre do console, a direita dos slots e acima do gold */
+.wcd #score_panel{right:auto;left:655px;top:1px;width:143px;height:57px;padding:0;background:linear-gradient(#b9c7de,#97a9c7);border:1px solid #1c2840;border-radius:2px;box-shadow:inset 0 1px 0 #e4ebf7,inset 1px 0 0 #d2dcee;font-family:Arial,sans-serif;transform:none;box-sizing:border-box}
+.wcd #score_panel .spTitle{position:absolute;left:4px;top:0;font:italic 900 10px "Arial Black",Arial,sans-serif;letter-spacing:1px;color:#f4f6fa;text-shadow:-1px -1px 0 #1a2233,1px -1px 0 #1a2233,-1px 1px 0 #1a2233,1px 1px 0 #1a2233}
+.wcd #score_panel:after{content:"";position:absolute;left:70px;top:14px;bottom:0;width:1px;background:#6f80a0;box-shadow:1px 0 0 #dbe3f1}
+.wcd #score_panel .spRow{position:absolute;top:15px;width:66px;height:12px;background:none;text-align:right}
+.wcd #score_panel .spMy{left:2px}
+.wcd #score_panel .spEnemy{left:73px}
+.wcd #score_panel .spRow:before{content:"";position:absolute;right:1px;top:-3px;width:24px;height:13px;transform:skewX(-25deg);background:repeating-linear-gradient(90deg,#3b78ee 0 5px,transparent 5px 8px)}
+.wcd #score_panel .spEnemy:before{background:repeating-linear-gradient(90deg,#f6a24c 0 5px,transparent 5px 8px)}
+.wcd #score_panel .spRow span{position:relative;left:auto;top:-2px;font:10px Arial,sans-serif;color:#eef2f8;white-space:nowrap;text-shadow:-1px -1px 0 #1b2a44,1px -1px 0 #1b2a44,-1px 1px 0 #1b2a44,1px 1px 0 #1b2a44}
+.wcd #score_panel .spNum{position:absolute;top:28px;width:66px;height:25px;background:#262626;border:1px solid #58657d;box-shadow:inset 0 0 0 1px #0d0d0d;text-align:right;color:transparent;font-size:0;text-shadow:none;border-radius:0;box-sizing:border-box}
+.wcd #score_panel #score_panel_a{left:2px}
+.wcd #score_panel #score_panel_b{left:73px;right:auto}
+.wcd #score_panel .spDig{display:inline-block;margin:1px 4px 0 0;font:italic 900 17px/21px "Arial Black",Arial,sans-serif;letter-spacing:2px;background:linear-gradient(#fff1a6 10%,#ffb52e 50%,#f07800 85%);-webkit-background-clip:text;background-clip:text;color:transparent;filter:drop-shadow(1px 0 0 #3d1700) drop-shadow(-1px 0 0 #3d1700) drop-shadow(0 1px 0 #3d1700) drop-shadow(0 -1px 0 #3d1700) drop-shadow(0 0 2px #ff8c1a)}
